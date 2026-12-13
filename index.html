@@ -2,415 +2,767 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Buzo en calma</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Buzo en calma 3D</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 <style>
-/* VOICE: un simulador de entrenamiento SNSI, claro y amable, para clase.
-   IDEA: la consola de un centro de buceo: escena 3D a un lado, tablilla de instructor al otro.
-   PICTURE: el buzo en 3D (playa, agua azul) ocupa la mayor parte de la pantalla.
+/* VOICE: simulador de entrenamiento SNSI para clase, claro y amable.
+   IDEA: un centro de buceo: piscina, banco de equipo, muelle y embarcación, donde los alumnos se revisan entre ellos.
+   PICTURE: el mundo 3D a pantalla completa; paneles tipo tablilla de instructor encima.
    COLOUR and TYPE: rojo SNSI #8B1A1A, crema #FBF7F4, amarillo #F5BE0A; Inter.
-   LAYOUT: escena + panel lateral; en móvil, escena arriba y panel debajo. */
-:root{color-scheme:light;--rojo:#8B1A1A;--osc:#3A0D0D;--crema:#FBF7F4;--rosa:#F6E7E3;--tinta:#1E1A1A;--gris:#6B5A57;--amar:#F5BE0A;--verde:#1F7A3A}
-:root[data-theme=dark],:root[data-theme=light]{color-scheme:light}
+   LAYOUT: lobby centrado; en juego, misiones arriba a la izquierda, equipo arriba a la derecha, joystick y botón de acción abajo. */
+:root{color-scheme:light;--rojo:#8B1A1A;--osc:#2A0A0A;--crema:#FBF7F4;--rosa:#F6E7E3;--tinta:#1E1A1A;--gris:#6B5A57;--amar:#F5BE0A;--verde:#1F7A3A}
 *{box-sizing:border-box;min-width:0}
-html,body{margin:0;height:100%}
-body{background:var(--osc);color:var(--tinta);font:16px/1.5 Inter,Helvetica,Arial,sans-serif;overflow:hidden}
+html,body{margin:0;height:100%;overflow:hidden;background:#0b3a52;font:15px/1.45 Inter,Helvetica,Arial,sans-serif;color:var(--tinta)}
 button{font:inherit;cursor:pointer}
-button:focus-visible{outline:3px solid var(--amar);outline-offset:2px}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--amar);outline-offset:2px}
+.hidden{display:none!important}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
+<canvas id="c"></canvas>
+
 <style>
-#app{display:grid;grid-template-rows:56px 1fr;height:100dvh}
-.bar{display:flex;align-items:center;gap:10px;padding:0 14px;background:var(--rojo);color:var(--crema)}
-.bar h1{font-size:17px;font-weight:800;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.bar h1 span{color:var(--amar)}
-.bar button{min-height:40px;padding:0 12px;border-radius:10px;border:1.5px solid rgba(251,247,244,.5);background:transparent;color:var(--crema);font-size:14px;font-weight:600}
-.bar button.on{background:var(--crema);color:var(--rojo);border-color:var(--crema)}
-#main{display:grid;grid-template-columns:minmax(0,1fr) 400px;min-height:0}
-#stage{position:relative;min-height:0;touch-action:none;background:#0b4f6c}
-#stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-#panel{background:var(--crema);overflow-y:auto;padding:18px 18px 28px;border-left:4px solid var(--rojo)}
-.hint3d{position:absolute;left:12px;bottom:12px;background:rgba(30,26,26,.72);color:var(--crema);font-size:13px;padding:6px 10px;border-radius:8px;pointer-events:none}
-#toast{position:absolute;left:50%;top:14px;transform:translateX(-50%);max-width:min(92%,560px);background:var(--crema);color:var(--tinta);border-left:6px solid var(--verde);border-radius:10px;padding:10px 14px;font-size:15px;box-shadow:0 8px 24px rgba(0,0,0,.25);opacity:0;transition:opacity .25s;pointer-events:none}
-#toast.show{opacity:1}#toast.bad{border-left-color:#C4161C}
-@media(max-width:760px){
- #main{grid-template-columns:1fr;grid-template-rows:52dvh 1fr}
- #panel{border-left:0;border-top:4px solid var(--rojo)}
- .bar .sc{display:none}
- .ring{width:112px;height:112px;margin:4px auto 8px}.ring span{font-size:28px}
- .p-h{font-size:21px}
-}
+#lobby{position:fixed;inset:0;overflow:auto;background:linear-gradient(160deg,#3A0D0D 0%,#8B1A1A 55%,#0b3a52 100%);color:var(--crema);z-index:20;padding:28px 18px}
+#lobby .wrap{max-width:980px;margin:0 auto}
+#lobby h1{font-size:clamp(34px,6vw,54px);line-height:1.02;margin:0 0 6px;font-weight:800}
+#lobby h1 span{color:var(--amar)}
+#lobby .sub{margin:0 0 4px;color:#F6E7E3}
+#lobby .by{margin:0 0 20px;color:var(--amar);font-weight:700;font-size:14px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.box{background:rgba(20,8,8,.55);border:1px solid rgba(251,247,244,.2);border-radius:16px;padding:18px}
+.box h2{font-size:18px;margin:0 0 12px}
+label.f{display:block;font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#F6E7E3;margin:10px 0 4px}
+.inp{width:100%;min-height:44px;border-radius:10px;border:1px solid rgba(251,247,244,.35);background:rgba(251,247,244,.08);color:var(--crema);padding:0 12px;font-size:16px}
+select.inp option{color:#111}
+.sw{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:6px}
+.sw button{min-height:52px;border-radius:12px;border:2px solid transparent;background:rgba(251,247,244,.08);color:var(--crema);display:flex;align-items:center;gap:8px;padding:0 10px;font-size:14px;font-weight:600}
+.sw button i{width:22px;height:22px;border-radius:11px;flex:none}
+.sw button.on{border-color:var(--amar);background:rgba(245,190,10,.15)}
+.bigbtn{min-height:50px;padding:0 22px;border-radius:12px;border:0;background:var(--amar);color:var(--tinta);font-weight:800;font-size:16px}
+.ghost{min-height:44px;padding:0 16px;border-radius:12px;border:1.5px solid rgba(251,247,244,.5);background:transparent;color:var(--crema);font-weight:600}
+.steps-l{margin:0;padding-left:20px}.steps-l li{margin:0 0 6px}
+#lobby .note{font-size:13px;color:#F6E7E3;margin-top:10px}
+@media(max-width:760px){.grid2{grid-template-columns:1fr}}
 </style>
-<div id="app">
-<div class="bar">
-<h1>Buzo en calma · <span>Gestión del estrés</span></h1>
-<button id="bMenu">Menú</button>
-<button class="sc" data-s="1">1 · Checklist</button>
-<button class="sc" data-s="2">2 · Respiración</button>
-<button class="sc" data-s="3">3 · Parar-Respirar</button>
+<div id="lobby"><div class="wrap">
+<h1>Buzo en calma <span>3D</span></h1>
+<p class="sub">Rescue Diver · Teoría 1 · Prevención y gestión del estrés</p>
+<p class="by">SNSI · By Bryan Palma</p>
+<div class="grid2">
+<div class="box">
+<h2>1 · Tus datos y sala</h2>
+<label class="f" for="iName">Nombre y apellido</label><input class="inp" id="iName" maxlength="28" placeholder="Ej.: María José Vera" autocomplete="off">
+<label class="f" for="iGroup">Grupo</label><input class="inp" id="iGroup" maxlength="20" placeholder="Ej.: Grupo 1" autocomplete="off">
+<label class="f" for="iRoom">Código de sala (los que usen el mismo código juegan juntos)</label><input class="inp" id="iRoom" maxlength="20" value="BUCEO-1" autocomplete="off">
+<label class="f" for="iQ">Calidad gráfica</label>
+<select class="inp" id="iQ"><option value="1">Alta (PC con buena tarjeta)</option><option value="2" selected>Media (recomendada)</option><option value="3">Baja (celular / PC lenta)</option></select>
+<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px"><button class="bigbtn" id="bEnter">Entrar al centro de buceo</button></div>
+<p class="note" id="lobbyMsg"></p>
 </div>
-<div id="main">
-<div id="stage"><div id="toast"></div><p class="hint3d" id="hint3d">Arrastra para girar la vista · toca las piezas del equipo</p></div>
-<div id="panel"></div>
+<div class="box">
+<h2>2 · Elige el color de tu tanque</h2>
+<div class="sw" id="sw"></div>
+<h2 style="margin-top:18px">¿Cómo se juega?</h2>
+<ol class="steps-l">
+<li><b>Muévete</b> con W A S D o las flechas (en el celular, con el joystick). Arrastra la pantalla para girar la cámara.</li>
+<li><b>Revisa tu equipo</b> en el banco: Lista del control de equipo.</li>
+<li><b>Buddy Check</b>: acércate a un compañero (o al compañero de práctica) y revisa su equipo. Cuando los dos se hayan revisado, pueden entrar a la piscina.</li>
+<li><b>Embarcación</b>: ayuda a Diego, o a un compañero que pida ayuda, a respirar de forma diafragmática.</li>
+<li><b>Piscina</b>: busca el aro amarillo del fondo y haz el simulacro de máscara inundada.</li>
+</ol>
 </div>
+</div>
+</div></div>
+
+<style>
+.hud{position:fixed;z-index:5;pointer-events:none}
+.hud>*{pointer-events:auto}
+#hMis{left:10px;top:10px;width:min(300px,46vw);background:rgba(251,247,244,.94);border-radius:14px;border-left:6px solid var(--rojo);padding:10px 12px;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+#hMis h3{margin:0 0 6px;font-size:13px;letter-spacing:1px;text-transform:uppercase;color:var(--rojo)}
+.mi{display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.3;margin:0 0 5px}
+.mi i{flex:none;width:20px;height:20px;border-radius:10px;border:2px solid var(--rojo);font-style:normal;font-size:11px;font-weight:800;display:grid;place-items:center;color:var(--rojo)}
+.mi.ok i{background:var(--verde);border-color:var(--verde);color:#fff}.mi.ok{color:var(--gris)}
+#hTeam{right:10px;top:10px;width:min(230px,44vw);background:rgba(30,26,26,.78);color:var(--crema);border-radius:14px;padding:10px 12px;font-size:13px}
+#hTeam b{color:var(--amar)}
+#map{right:10px;top:auto;bottom:140px;width:200px;height:140px;border-radius:12px;background:rgba(30,26,26,.7)}
+@media(max-width:760px){#map{width:150px;height:105px;bottom:auto;top:120px}}
+#hTeam .t{margin:2px 0}
+#hTeam .net{font-size:12px;color:#cfd8dc;margin-top:6px}
+#hPrompt{left:50%;bottom:118px;transform:translateX(-50%);background:rgba(30,26,26,.85);color:var(--crema);border-radius:12px;padding:10px 16px;font-weight:600;font-size:15px;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis}
+#hPrompt kbd{background:var(--amar);color:var(--tinta);border-radius:6px;padding:1px 7px;font-weight:800;font-family:inherit;margin-right:6px}
+#joy{left:22px;bottom:22px;width:130px;height:130px;border-radius:50%;background:rgba(251,247,244,.18);border:2px solid rgba(251,247,244,.5);touch-action:none}
+#joyK{position:absolute;left:40px;top:40px;width:50px;height:50px;border-radius:50%;background:rgba(251,247,244,.85)}
+#bAct{right:22px;bottom:30px;width:92px;height:92px;border-radius:50%;border:0;background:var(--amar);color:var(--tinta);font-weight:800;font-size:15px;line-height:1.1;box-shadow:0 6px 18px rgba(0,0,0,.3)}
+#bHelp{right:124px;bottom:44px;min-height:52px;padding:0 16px;border-radius:26px;border:0;background:#C4161C;color:#fff;font-weight:800}
+#toast{left:50%;top:12px;transform:translateX(-50%);max-width:min(92vw,560px);background:var(--crema);border-left:6px solid var(--verde);border-radius:10px;padding:10px 14px;box-shadow:0 8px 24px rgba(0,0,0,.3);opacity:0;transition:opacity .25s;pointer-events:none}
+#toast.show{opacity:1}#toast.bad{border-left-color:#C4161C}
+#cue{left:50%;top:38%;transform:translate(-50%,-50%);font-size:clamp(28px,6vw,54px);font-weight:800;color:var(--crema);text-shadow:0 4px 18px rgba(0,0,0,.6);opacity:0;transition:opacity .3s;pointer-events:none;text-align:center}
+#cue.show{opacity:1}
+@media(hover:hover) and (pointer:fine){#joy{display:none}}
+</style>
+<div id="hud" class="hidden">
+<div class="hud" id="hMis"></div>
+<div class="hud" id="hTeam"></div>
+<canvas class="hud" id="map" width="200" height="140" aria-label="Minimapa del centro de buceo"></canvas>
+<div class="hud hidden" id="hPrompt"></div>
+<div class="hud" id="joy"><div id="joyK"></div></div>
+<button class="hud" id="bAct">E<br>Acción</button>
+<button class="hud hidden" id="bHelp">Pedir ayuda para respirar</button>
+<div class="hud" id="toast"></div>
+<div class="hud" id="cue"></div>
 </div>
 
 <style>
-.p-eye{font-size:12px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:var(--rojo);margin:0 0 4px}
-.p-h{font-size:24px;line-height:1.15;font-weight:800;margin:0 0 10px}
-.p-t{margin:0 0 12px;color:#3d3533}
-.card{background:#FFFDFB;border:2px solid var(--rojo);border-radius:14px;padding:14px;margin:0 0 12px}
-.task{font-size:18px;font-weight:600;line-height:1.3;margin:0}
-.steps{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:6px}
-.steps li{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.35;padding:6px 8px;border-radius:8px}
-.steps li i{flex:none;width:22px;height:22px;border-radius:11px;border:2px solid var(--rojo);font-style:normal;font-size:12px;font-weight:800;display:grid;place-items:center;color:var(--rojo)}
+#act{position:fixed;z-index:10;right:12px;top:12px;bottom:12px;width:min(400px,94vw);background:var(--crema);border-radius:18px;border-top:6px solid var(--rojo);box-shadow:0 12px 40px rgba(0,0,0,.35);display:flex;flex-direction:column}
+#actH{display:flex;align-items:center;gap:10px;padding:12px 14px 6px}
+#actH p{flex:1;margin:0;font-size:12px;font-weight:800;letter-spacing:1.3px;text-transform:uppercase;color:var(--rojo)}
+#actX{width:40px;height:40px;border-radius:20px;border:2px solid var(--rojo);background:#FFFDFB;color:var(--rojo);font-weight:800}
+#actB{overflow-y:auto;padding:0 16px 18px}
+.p-h{font-size:21px;line-height:1.15;font-weight:800;margin:0 0 8px}
+.p-t{margin:0 0 10px;color:#3d3533;font-size:14px}
+.card{background:#FFFDFB;border:2px solid var(--rojo);border-radius:14px;padding:12px;margin:0 0 10px}
+.task{font-size:17px;font-weight:700;line-height:1.3;margin:0}
+.steps{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:4px}
+.steps li{display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.3;padding:5px 7px;border-radius:8px}
+.steps li i{flex:none;width:20px;height:20px;border-radius:10px;border:2px solid var(--rojo);font-style:normal;font-size:11px;font-weight:800;display:grid;place-items:center;color:var(--rojo)}
 .steps li.done{color:var(--gris)}.steps li.done i{background:var(--verde);border-color:var(--verde);color:#fff}
 .steps li.cur{background:var(--rosa);font-weight:600}
-.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.btn{min-height:46px;padding:0 16px;border-radius:12px;border:2px solid var(--rojo);background:#FFFDFB;color:var(--rojo);font-weight:700}
+.btn{min-height:44px;padding:0 14px;border-radius:12px;border:2px solid var(--rojo);background:#FFFDFB;color:var(--rojo);font-weight:700}
 .btn.pri{background:var(--rojo);color:var(--crema)}
-.stat{font-size:13px;color:var(--gris)}
-.meter{height:16px;border-radius:8px;background:#e9dcd8;overflow:hidden;margin:4px 0 2px}
-.meter b{display:block;height:100%;width:50%;background:linear-gradient(90deg,var(--amar),#C4161C);transition:width .4s}
-.big{width:100%;min-height:84px;border-radius:18px;border:0;background:var(--rojo);color:var(--crema);font-size:20px;font-weight:800;user-select:none;-webkit-user-select:none;touch-action:none}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.stat{font-size:13px;color:var(--gris);margin:0}
+.meter{height:14px;border-radius:7px;background:#e9dcd8;overflow:hidden;margin:4px 0 6px}
+.meter b{display:block;height:100%;background:linear-gradient(90deg,var(--amar),#C4161C);transition:width .3s}
+.big{width:100%;min-height:78px;border-radius:16px;border:0;background:var(--rojo);color:var(--crema);font-size:18px;font-weight:800;user-select:none;-webkit-user-select:none;touch-action:none;margin:4px 0 10px}
 .big.hold{background:var(--verde)}
-.ring{width:150px;height:150px;margin:6px auto 12px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle,#FFFDFB 55%,var(--rosa) 56%);border:4px solid var(--rojo);transition:transform .15s linear}
-.ring span{font-size:34px;font-weight:800;color:var(--rojo);line-height:1}
-.ring small{display:block;font-size:13px;font-weight:700;color:var(--tinta);text-align:center}
-.opt{display:block;width:100%;text-align:left;min-height:48px;padding:10px 14px;margin:0 0 8px;border-radius:12px;border:2px solid var(--rojo);background:#FFFDFB;color:var(--tinta);font-size:15px;line-height:1.35}
-.fb{font-size:14px;border-radius:10px;padding:10px 12px;margin:0 0 10px;background:var(--rosa)}
+.ring{width:120px;height:120px;margin:4px auto 10px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle,#FFFDFB 55%,var(--rosa) 56%);border:4px solid var(--rojo);transition:transform .15s linear}
+.ring span{font-size:30px;font-weight:800;color:var(--rojo);line-height:1}
+.ring small{display:block;font-size:12px;font-weight:700;text-align:center}
+.opt{display:block;width:100%;text-align:left;min-height:46px;padding:9px 12px;margin:0 0 8px;border-radius:12px;border:2px solid var(--rojo);background:#FFFDFB;color:var(--tinta);font-size:14px;line-height:1.35}
+.fb{font-size:13px;border-radius:10px;padding:9px 11px;margin:0 0 10px;background:var(--rosa)}
 .fb.ok{background:#e3f1e7}
-.cop{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:0 0 12px}
-.cop span{font-size:12px;font-weight:800;text-align:center;padding:8px 2px;border-radius:8px;background:#e9dcd8;color:var(--gris)}
+.cop{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin:0 0 10px}
+.cop span{font-size:11px;font-weight:800;text-align:center;padding:7px 2px;border-radius:8px;background:#e9dcd8;color:var(--gris)}
 .cop span.on{background:var(--amar);color:var(--tinta)}.cop span.ok{background:var(--verde);color:#fff}
-.menu-c{display:grid;gap:10px}
-.mc{display:flex;gap:12px;align-items:flex-start;text-align:left;width:100%;padding:14px;border-radius:14px;border:2px solid var(--rojo);background:#FFFDFB;color:var(--tinta)}
-.mc b{flex:none;width:40px;height:40px;border-radius:20px;background:var(--rojo);color:var(--amar);display:grid;place-items:center;font-size:18px}
-.mc strong{display:block;font-size:17px}.mc em{font-style:normal;font-size:14px;color:#4a3f3d}
-.src{font-size:12px;color:var(--gris);margin-top:14px}
+.cues{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cues button{min-height:54px;border-radius:12px;border:2px solid var(--rojo);background:#FFFDFB;color:var(--tinta);font-weight:700;font-size:14px}
+@media(max-width:760px){#act{left:8px;right:8px;top:auto;bottom:8px;width:auto;max-height:56dvh}}
 </style>
+<div id="act" class="hidden"><div id="actH"><p id="actT"></p><button id="actX" aria-label="Cerrar">✕</button></div><div id="actB"></div></div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script>
+<script type="module">
+import * as THREE from 'three';
 {
-const $=s=>document.querySelector(s), panel=$('#panel'), stage=$('#stage');
-const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let toastT;
-function toast(msg,bad){const t=$('#toast');t.textContent=msg;t.className=bad?'show bad':'show';clearTimeout(toastT);toastT=setTimeout(()=>t.className=bad?'bad':'',3200)}
+/* ================= utilidades ================= */
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const ease = k => k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+let toastT; function toast(m, bad) { const t = $('toast'); t.textContent = m; t.className = bad ? 'hud show bad' : 'hud show'; clearTimeout(toastT); toastT = setTimeout(() => t.className = bad ? 'hud bad' : 'hud', 3400); }
+let cueT; function cue(m) { const c = $('cue'); c.textContent = m; c.className = 'hud show'; clearTimeout(cueT); cueT = setTimeout(() => c.className = 'hud', 2600); }
+const store = { get(k) { try { return localStorage.getItem(k) } catch (e) { return null } }, set(k, v) { try { localStorage.setItem(k, v) } catch (e) { } } };
 
-if(!window.THREE){panel.innerHTML='<p class="p-h">No se pudo cargar el motor 3D</p><p class="p-t">Revisa tu conexión y vuelve a abrir la página.</p>';}
-else{
-/* ---------- motor ---------- */
+const COLORS = [['#1f2b36', '#F5BE0A', 'Amarillo'], ['#2b1f2a', '#E8484C', 'Rojo'], ['#1f3036', '#4FC3F7', 'Celeste'], ['#24301f', '#9CCC65', 'Verde'], ['#2f2620', '#FF8A65', 'Naranja'], ['#26203a', '#BA68C8', 'Morado']];
+
+/* ================= estado ================= */
+const me = { id: 'p' + Math.random().toString(36).slice(2, 9), name: '', group: '', room: '', c: 0, x: 0, z: 11, r: Math.PI, y: 0, swim: false, br: 0, sx: 0, cy: 0, help: false, mk: 0, score: 0 };
+const mis = { eq: false, bc: '', br: '', dr: false };
+const iChecked = new Set(), checkedBy = new Set();
+let buddyOk = false, buddyName = '';
+function updBuddy() {
+ for (const id of iChecked) if (checkedBy.has(id)) { if (!buddyOk) { buddyOk = true; buddyName = nameOf(id); mis.bc = buddyName; me.score += 30; toast('¡Pareja verificada con ' + buddyName + '! Ya pueden entrar a la piscina.'); } }
+ drawMis();
+}
+const nameOf = id => id === 'npc' ? 'Compa (práctica)' : (remotes[id] && remotes[id].d.n) || 'tu compañero';
+
+/* swatches lobby */
+me.c = +(store.get('bec-c') || 0) % COLORS.length;
+$('sw').innerHTML = COLORS.map((c, i) => `<button data-i="${i}" class="${i == me.c ? 'on' : ''}"><i style="background:${c[1]}"></i>${c[2]}</button>`).join('');
+$('sw').querySelectorAll('button').forEach(b => b.onclick = () => { me.c = +b.dataset.i; $('sw').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); });
+$('iName').value = store.get('bec-n') || ''; $('iGroup').value = store.get('bec-g') || ''; $('iRoom').value = store.get('bec-r') || 'BUCEO-1';
+
+/* ================= motor 3D ================= */
+const canvas = $('c');
 let R;
-try{R=new THREE.WebGLRenderer({antialias:true});}catch(e){R=null}
-if(!R){panel.innerHTML='<p class="p-h">Tu dispositivo no permite 3D</p><p class="p-t">Este juego necesita WebGL. Prueba en otro navegador o equipo.</p>';}
-else{
-R.setPixelRatio(Math.min(devicePixelRatio,2));
-stage.prepend(R.domElement);
-const S=new THREE.Scene(), C=new THREE.PerspectiveCamera(40,1,.05,200);
-const cam={yaw:.5,pitch:.18,dist:2.6,t:new THREE.Vector3(0,.8,0)};
-function placeCam(){const cp=Math.cos(cam.pitch);C.position.set(cam.t.x+cam.dist*cp*Math.sin(cam.yaw),cam.t.y+cam.dist*Math.sin(cam.pitch),cam.t.z+cam.dist*cp*Math.cos(cam.yaw));C.lookAt(cam.t)}
-const ro=new ResizeObserver(()=>{const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;R.setSize(w,h,false);C.aspect=w/h;C.updateProjectionMatrix()});ro.observe(stage);
+try { R = new THREE.WebGLRenderer({ canvas, antialias: true }); } catch (e) { R = null; }
+if (!R) { $('lobbyMsg').textContent = 'Este dispositivo no permite gráficos 3D (WebGL). Prueba con otro navegador o equipo.'; }
+const S = new THREE.Scene(), C = new THREE.PerspectiveCamera(55, 1, .05, 300);
+const SKY = new THREE.Color('#9fd3ef'), DEEP = new THREE.Color('#0f6f95');
+S.background = SKY.clone();
+const hemi = new THREE.HemisphereLight(0xfff6e8, 0x557788, 1.0); S.add(hemi);
+const sun = new THREE.DirectionalLight(0xffffff, 1.4); sun.position.set(12, 22, 8); S.add(sun);
+function resize() { if (!R) return; R.setSize(innerWidth, innerHeight, false); C.aspect = innerWidth / innerHeight; C.updateProjectionMatrix(); }
+addEventListener('resize', resize);
 
-const hemi=new THREE.HemisphereLight(0xfff6e8,0x445566,.9);S.add(hemi);
-const sun=new THREE.DirectionalLight(0xffffff,1.1);sun.position.set(3,6,4);S.add(sun);
+const M = (c, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: .6, metalness: .05 }, o));
+const mesh = (g, m) => new THREE.Mesh(g, m);
+const cyl = (r1, r2, h, m, s = 18) => mesh(new THREE.CylinderGeometry(r1, r2, h, s), m);
+const sph = (r, m) => mesh(new THREE.SphereGeometry(r, 20, 14), m);
+const box = (x, y, z, m) => mesh(new THREE.BoxGeometry(x, y, z), m);
+const tube = (pts, m, r = .012) => mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), 32, r, 6), m);
+function place(o, x, y, z, ry = 0) { o.position.set(x, y, z); o.rotation.y = ry; S.add(o); return o; }
 
-const M=(c,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.6,metalness:.05},o));
-const mesh=(g,m)=>new THREE.Mesh(g,m);
-const cyl=(r1,r2,h,m,s=20)=>mesh(new THREE.CylinderGeometry(r1,r2,h,s),m);
-const sph=(r,m)=>mesh(new THREE.SphereGeometry(r,24,16),m);
-const box=(x,y,z,m)=>mesh(new THREE.BoxGeometry(x,y,z),m);
-const tube=(pts,m,r=.012)=>mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p=>new THREE.Vector3(...p))),40,r,8),m);
-
-/* ---------- entornos ---------- */
-const beach=new THREE.Group(), water=new THREE.Group();S.add(beach,water);
-{const sand=mesh(new THREE.CircleGeometry(30,48),M('#e8d3a6',{roughness:1}));sand.rotation.x=-Math.PI/2;beach.add(sand);
- const sea=mesh(new THREE.PlaneGeometry(80,30),M('#2f8fbf',{roughness:.3,metalness:.2}));sea.rotation.x=-Math.PI/2;sea.position.set(0,.01,-19);beach.add(sea);
- const wood=M('#9a6a3e',{roughness:.9});const top=box(1.5,.08,.62,wood);top.position.y=.41;beach.add(top);
- for(const x of[-.65,.65])for(const z of[-.24,.24]){const l=box(.07,.4,.07,wood);l.position.set(x,.2,z);beach.add(l)}
- for(let i=0;i<5;i++){const r=sph(.25+Math.random()*.3,M('#8d8173',{roughness:1}));r.position.set(-4+Math.random()*8,0,-3-Math.random()*3);r.scale.y=.5;beach.add(r)}}
-{const floor=mesh(new THREE.CircleGeometry(30,48),M('#a99572',{roughness:1}));floor.rotation.x=-Math.PI/2;floor.position.y=-1.2;water.add(floor);
- for(let i=0;i<14;i++){const r=sph(.3+Math.random()*.6,M(['#5d6b5a','#7a5c4f','#4f5f6b'][i%3],{roughness:1}));const a=Math.random()*6.28,d=2.5+Math.random()*6;r.position.set(Math.cos(a)*d,-1.2,Math.sin(a)*d-1);r.scale.y=.6;water.add(r)}
- for(let i=0;i<10;i++){const c=cyl(.02,.03,.5+Math.random()*.6,M('#c4614a'),6);const a=Math.random()*6.28,d=2+Math.random()*5;c.position.set(Math.cos(a)*d,-1,Math.sin(a)*d-1);water.add(c)}
- const rayM=new THREE.MeshBasicMaterial({color:0xbfefff,transparent:true,opacity:.06,blending:THREE.AdditiveBlending,depthWrite:false});
- for(let i=0;i<6;i++){const r=mesh(new THREE.ConeGeometry(.8,14,16,1,true),rayM);r.position.set(-4+i*1.7,4,-3+Math.random()*2);r.rotation.z=.25;water.add(r)}
- const pg=new THREE.BufferGeometry(),pp=new Float32Array(1200);for(let i=0;i<1200;i++)pp[i]=(Math.random()-.5)*(i%3==1?6:14);pg.setAttribute('position',new THREE.BufferAttribute(pp,3));
- water.add(new THREE.Points(pg,new THREE.PointsMaterial({color:0xdff6ff,size:.025,transparent:true,opacity:.7})));}
-function env(kind){beach.visible=kind=='beach';water.visible=kind=='water';
- if(kind=='beach'){S.background=new THREE.Color('#9fd3ef');S.fog=null;hemi.intensity=.9;sun.intensity=1.1}
- else{S.background=new THREE.Color('#0b4f6c');S.fog=new THREE.Fog('#0b5d7a',3,16);hemi.intensity=.75;sun.intensity=.6}}
-
-/* ---------- burbujas ---------- */
-const bubM=M('#e6f8ff',{transparent:true,opacity:.65,roughness:.1});
-const bubbles=[];for(let i=0;i<180;i++){const b=sph(1,bubM);b.visible=false;S.add(b);bubbles.push({m:b,life:0})}
-function emit(pos,n=6,spread=.03){for(let k=0;k<n;k++){const b=bubbles.find(x=>x.life<=0);if(!b)return;b.life=1.6+Math.random();b.m.visible=true;const s=.008+Math.random()*.018;b.m.scale.setScalar(s);b.m.position.copy(pos).add(new THREE.Vector3((Math.random()-.5)*spread,Math.random()*.03,(Math.random()-.5)*spread));b.v=.25+Math.random()*.35}}
-function stepBubbles(dt){for(const b of bubbles)if(b.life>0){b.life-=dt;b.m.position.y+=b.v*dt;b.m.position.x+=Math.sin(b.life*6)*.002;if(b.life<=0)b.m.visible=false}}
-
-/* ---------- piezas seleccionables ---------- */
-let picks=[];const partMesh={};
-function reg(o,part){o.traverse(m=>{if(m.isMesh){m.material=m.material.clone();m.userData.part=part;picks.push(m);(partMesh[part]=partMesh[part]||[]).push(m)}})}
-function glow(part,v){(partMesh[part]||[]).forEach(m=>m.material.emissive&&m.material.emissive.setRGB(v,v*.75,0))}
-
-/* ---------- buzo y equipo ---------- */
-function makeDiver(suitC='#1f2b36'){
- const g=new THREE.Group(),P={},suit=M(suitC),skin=M('#d9a27e');
- for(const s of[-1,1]){const leg=cyl(.075,.065,.82,suit);leg.position.set(s*.1,.47,0);g.add(leg);const fin=box(.17,.03,.44,M('#F5BE0A'));fin.position.set(s*.1,.03,.13);g.add(fin)}
- const torso=cyl(.2,.19,.64,suit);torso.position.y=1.2;g.add(torso);
- P.chest=sph(.2,suit);P.chest.position.set(0,1.42,.02);P.chest.scale.set(1,.7,.85);g.add(P.chest);
- P.belly=sph(.19,suit);P.belly.position.set(0,1.04,.03);P.belly.scale.set(1,.8,.9);g.add(P.belly);
- P.arms=new THREE.Group();g.add(P.arms);
- for(const s of[-1,1]){const a=new THREE.Group();a.position.set(s*.27,1.47,0);const up=cyl(.06,.05,.58,suit);up.position.y=-.29;a.add(up);const h=sph(.055,M('#14181c'));h.position.y=-.6;a.add(h);a.rotation.z=s*.18;P.arms.add(a)}
- const head=sph(.14,suit);head.position.y=1.72;g.add(head);
- const face=sph(.1,skin);face.position.set(0,1.69,.08);face.scale.set(1,1.05,.55);g.add(face);
- const frame=box(.2,.085,.05,M('#111'));frame.position.set(0,1.735,.135);g.add(frame);
- const glass=box(.17,.065,.012,M('#bfe7ff',{transparent:true,opacity:.45,roughness:.05}));glass.position.set(0,1.735,.162);g.add(glass);
- const wg=new THREE.BoxGeometry(.168,.064,.014);wg.translate(0,.032,0);
- P.maskWater=mesh(wg,M('#2a7fb5',{transparent:true,opacity:.85}));P.maskWater.position.set(0,1.703,.163);P.maskWater.scale.y=.001;g.add(P.maskWater);
- P.mouth=new THREE.Vector3(0,1.62,.2);P.nose=new THREE.Vector3(0,1.7,.17);
- return {g,P};
+/* ================= mundo ================= */
+const POOL = { x0: -16, x1: -4, z0: -6, z1: 6, d: 2.6, w: -.18 };
+const DECK = { x0: -24, x1: 10, z0: -16, z1: 16 };
+const obst = [];
+function buildWorld(q) {
+ const tile = M('#e9e2d6', { roughness: .95 }), tile2 = M('#d8cfc0', { roughness: .95 });
+ // suelo alrededor de la piscina
+ const seg = (x0, x1, z0, z1, m) => { const b = box(x1 - x0, .4, z1 - z0, m); b.position.set((x0 + x1) / 2, -.2, (z0 + z1) / 2); S.add(b); };
+ seg(DECK.x0, POOL.x0, DECK.z0, DECK.z1, tile); seg(POOL.x1, DECK.x1, DECK.z0, DECK.z1, tile);
+ seg(POOL.x0, POOL.x1, DECK.z0, POOL.z0, tile); seg(POOL.x0, POOL.x1, POOL.z1, DECK.z1, tile);
+ // borde de piscina
+ const edge = M('#f4f1ea', { roughness: .7 });
+ [[POOL.x0 - .3, POOL.x1 + .3, POOL.z0 - .3, POOL.z0], [POOL.x0 - .3, POOL.x1 + .3, POOL.z1, POOL.z1 + .3], [POOL.x0 - .3, POOL.x0, POOL.z0, POOL.z1], [POOL.x1, POOL.x1 + .3, POOL.z0, POOL.z1]].forEach(([a, b, c, d]) => { const e = box(b - a, .08, d - c, edge); e.position.set((a + b) / 2, .04, (c + d) / 2); S.add(e); });
+ // vaso de la piscina
+ const pw = M('#5ec3e6', { roughness: .4 }), pf = M('#7fd3ef', { roughness: .5 });
+ const W = POOL.x1 - POOL.x0, L = POOL.z1 - POOL.z0, D = POOL.d;
+ const fl = box(W, .1, L, pf); fl.position.set((POOL.x0 + POOL.x1) / 2, -D, 0); S.add(fl);
+ for (let i = 1; i < 4; i++) { const ln = box(W - 1, .02, .18, M('#1d4e89')); ln.position.set((POOL.x0 + POOL.x1) / 2, -D + .06, POOL.z0 + i * L / 4); S.add(ln); }
+ [[W, D, .1, (POOL.x0 + POOL.x1) / 2, POOL.z0], [W, D, .1, (POOL.x0 + POOL.x1) / 2, POOL.z1]].forEach(([w, h, d, x, z]) => { const b = box(w, h, d, pw); b.position.set(x, -h / 2, z); S.add(b); });
+ [[POOL.x0], [POOL.x1]].forEach(([x]) => { const b = box(.1, D, L, pw); b.position.set(x, -D / 2, 0); S.add(b); });
+ const water = mesh(new THREE.PlaneGeometry(W, L), new THREE.MeshStandardMaterial({ color: '#3fb6e8', transparent: true, opacity: .5, roughness: .1, metalness: .1, side: THREE.DoubleSide }));
+ water.rotation.x = -Math.PI / 2; water.position.set((POOL.x0 + POOL.x1) / 2, POOL.w, 0); S.add(water);
+ // escalera
+ for (const s of [-1, 1]) { const r = cyl(.03, .03, 1.6, M('#c9ced3', { metalness: .8, roughness: .25 }), 8); r.position.set(POOL.x1 - .25, -.4, s * .35); S.add(r); }
+ // aro del simulacro
+ const ring = mesh(new THREE.TorusGeometry(.9, .07, 8, 36), M('#F5BE0A', { emissive: '#7a5d00' })); ring.rotation.x = Math.PI / 2; ring.position.set(DRILL.x, -D + .1, DRILL.z); S.add(ring); drillRing = ring;
+ // mar, muelle y embarcación
+ const sea = mesh(new THREE.PlaneGeometry(220, 220), M('#2f8fbf', { roughness: .25, metalness: .2 })); sea.rotation.x = -Math.PI / 2; sea.position.set(120, -.55, 0); S.add(sea);
+ const beach = box(8, .3, 40, M('#e8d3a6', { roughness: 1 })); beach.position.set(DECK.x1 + 1, -.4, 0); S.add(beach);
+ const wood = M('#9a6a3e', { roughness: .9 }), wood2 = M('#7d532e', { roughness: .9 });
+ const dock = box(6.4, .2, 2.8, wood); dock.position.set(13.2, -.1, 0); S.add(dock);
+ for (let i = 0; i < 4; i++) for (const s of [-1, 1]) { const p = cyl(.1, .1, 1.4, wood2, 8); p.position.set(10.6 + i * 1.8, -.6, s * 1.3); S.add(p); }
+ const hull = box(12, 1.2, 6.4, M('#FBF7F4')); hull.position.set(21.7, -.7, 0); S.add(hull);
+ const stripe = box(12.05, .18, 6.45, M('#8B1A1A')); stripe.position.set(21.7, -.35, 0); S.add(stripe);
+ const bow = mesh(new THREE.CylinderGeometry(3.2, 3.2, 1.2, 3, 1, false, 0, Math.PI), M('#FBF7F4')); bow.rotation.y = -Math.PI / 2; bow.scale.set(1, 1, .6); bow.position.set(27.7, -.7, 0); S.add(bow);
+ const deckB = box(12, .1, 6, M('#c8a57a', { roughness: .9 })); deckB.position.set(21.7, -.05, 0); S.add(deckB);
+ const rail = M('#c9ced3', { metalness: .7, roughness: .3 });
+ for (const s of [-1, 1]) { const r = box(10.6, .05, .05, rail); r.position.set(22.4, .9, s * 3.05); S.add(r); for (let i = 0; i < 6; i++) { const p = cyl(.025, .025, .9, rail, 6); p.position.set(17.4 + i * 2, .45, s * 3.05); S.add(p); } }
+ const cab = box(3.2, 2.2, 4.2, M('#f4f1ea')); cab.position.set(25.9, 1.05, 0); S.add(cab);
+ const win = box(.05, .6, 3.2, M('#3a6e8a', { roughness: .1 })); win.position.set(24.28, 1.5, 0); S.add(win);
+ const flag = box(.9, .55, .02, M('#8B1A1A')); flag.position.set(27.2, 3.2, 0); S.add(flag); const pole = cyl(.03, .03, 1.5, rail, 6); pole.position.set(26.7, 2.9, 0); S.add(pole);
+ for (let i = 0; i < 3; i++) { const t = makeTankProp(['#F5BE0A', '#4FC3F7', '#E8484C'][i]); t.position.set(18 + i * .5, .35, -2.6); S.add(t); }
+ // banco de equipo (estación 1)
+ const tableTop = box(2.2, .08, .9, wood); tableTop.position.set(BENCH.x, .8, BENCH.z); S.add(tableTop);
+ for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const l = box(.08, .8, .08, wood2); l.position.set(BENCH.x + sx * 1, .4, BENCH.z + sz * .38); S.add(l); }
+ obst.push({ x: BENCH.x, z: BENCH.z, r: 1.3 });
+ const sign = makeSign('1 · CONTROL DE EQUIPO', '#8B1A1A'); sign.position.set(BENCH.x, 2.4, BENCH.z - .2); S.add(sign);
+ const sign2 = makeSign('2 · BUDDY CHECK', '#8B1A1A'); sign2.position.set(-2.2, 2.6, 7.5); S.add(sign2);
+ const sign3 = makeSign('3 · RESPIRACIÓN', '#8B1A1A'); sign3.position.set(19, 2.6, 0); S.add(sign3);
+ const sign4 = makeSign('4 · SIMULACRO (PISCINA)', '#8B1A1A'); sign4.position.set(-10, 2.4, -7.2); S.add(sign4);
+ // decoración
+ const nPalm = q == 3 ? 4 : 9;
+ for (let i = 0; i < nPalm; i++) { const x = -22 + Math.random() * 30, z = (Math.random() < .5 ? -1 : 1) * (11 + Math.random() * 4); if (x > POOL.x0 - 1 && x < POOL.x1 + 1) continue; const p = makePalm(); p.position.set(x, 0, z); S.add(p); obst.push({ x, z, r: .5 }); }
+ for (const [x, z] of [[3, 9], [6, -12], [-19, 9]]) { const u = makeUmbrella(); u.position.set(x, 0, z); S.add(u); obst.push({ x, z, r: .4 }); }
+ for (const [x, z] of [[-18, -10], [-20, -6]]) { const l = box(1.8, .35, .7, M('#ffffff')); l.position.set(x, .2, z); S.add(l); obst.push({ x, z, r: 1 }); }
 }
-function makeBelt(d){const g=new THREE.Group();
- const belt=mesh(new THREE.TorusGeometry(.212,.022,8,32),M('#111'));belt.rotation.x=Math.PI/2;belt.position.y=.93;g.add(belt);reg(belt,'belt');
- const buckle=box(.08,.055,.03,M('#c9ced3',{metalness:.8,roughness:.25}));buckle.position.set(0,.93,.22);g.add(buckle);reg(buckle,'buckle');
- const w=new THREE.Group();for(const s of[-1,1]){const b=box(.07,.065,.05,M('#7c848b',{metalness:.4}));b.position.set(s*.16,.93,.15);b.rotation.y=s*.6;w.add(b)}g.add(w);reg(w,'weights');
- d.g.add(g);}
-function makeRig(mode){
- const g=new THREE.Group(),P={},black=M('#202326'),chrome=M('#c9ced3',{metalness:.85,roughness:.22});
- const bcd=new THREE.Group();g.add(bcd);P.bcd=bcd;
- const back=box(.4,.55,.07,black);back.position.set(0,.02,-.25);bcd.add(back);P.back=back;
- for(const s of[-1,1]){const st=mesh(new THREE.TorusGeometry(.21,.026,6,20,Math.PI),black);st.rotation.y=Math.PI/2;st.position.set(s*.13,.12,0);bcd.add(st)}
- const cb=mesh(new THREE.TorusGeometry(.226,.03,6,28),black);cb.rotation.x=Math.PI/2;cb.position.y=-.2;bcd.add(cb);P.cb=cb;
- reg(bcd,'bcd');
- const strap=box(.25,.035,.022,M('#C4161C'));strap.position.set(0,.15,.218);g.add(strap);reg(strap,'strap');
- const tank=new THREE.Group();const tb=cyl(.1,.1,.6,M('#F5BE0A',{metalness:.3,roughness:.35}));tb.position.set(0,.03,-.4);tank.add(tb);
- for(const y of[.33,-.27]){const c=sph(.1,tb.material);c.position.set(0,y,-.4);c.scale.y=.45;tank.add(c)}g.add(tank);reg(tank,'tank');
- const valve=new THREE.Group();const v=cyl(.034,.034,.09,chrome);v.position.set(0,.41,-.4);valve.add(v);
- const fs=box(.075,.06,.06,chrome);fs.position.set(0,.45,-.37);valve.add(fs);
- P.knob=cyl(.042,.042,.025,M('#111'),12);P.knob.rotation.x=Math.PI/2;P.knob.position.set(0,.42,-.48);valve.add(P.knob);
- g.add(valve);reg(valve,'valve');
- const F=[0,.45,-.36], worn=mode=='worn';
- const ends={primary:worn?[0,.42,.17]:[.3,-.34,.26],octo:worn?[.13,.1,.26]:[.45,-.34,.12],infl:[-.14,.12,.25],gauge:worn?[-.24,-.4,.13]:[-.4,-.34,.22]};
- const hose=M('#1a1a1a');
- g.add(tube([F,[.12,.52,-.3],[.2,.48,worn?0:.1],worn?[.1,.45,.17]:[.3,0,.3],ends.primary],hose));
- g.add(tube([F,[.2,.36,-.3],[.28,worn?.2:-.05,.05],ends.octo],M('#F5BE0A')));
- g.add(tube([F,[-.12,.52,-.3],[-.2,.4,.06],ends.infl],hose));
- g.add(tube([F,[-.18,.3,-.42],[-.3,worn?-.1:-.2,-.1],ends.gauge],hose));
- const reg2=(p,col,name)=>{const r=new THREE.Group();const b=cyl(.038,.038,.065,M(col),16);b.rotation.x=Math.PI/2;r.add(b);const mp=box(.05,.02,.03,M('#333'));mp.position.z=.04;r.add(mp);r.position.set(...p);g.add(r);reg(r,name);return r};
- P.primary=reg2(ends.primary,'#111','primary');P.octo=reg2(ends.octo,'#F5BE0A','octo');
- const inf=new THREE.Group();const ib=box(.045,.09,.045,M('#2b2f33'));inf.add(ib);const bt=cyl(.016,.016,.02,M('#C4161C'),10);bt.rotation.x=Math.PI/2;bt.position.set(0,.03,.03);inf.add(bt);inf.position.set(...ends.infl);g.add(inf);reg(inf,'inflator');
- const gg=new THREE.Group();const gb=cyl(.06,.06,.04,M('#111'),24);gb.rotation.x=Math.PI/2;gg.add(gb);const gf=cyl(.05,.05,.005,M('#f4f1ea'),24);gf.rotation.x=Math.PI/2;gf.position.z=.022;gg.add(gf);
- const red=cyl(.05,.05,.004,M('#e8a7a7'),24,1);red.rotation.x=Math.PI/2;red.position.z=.0235;red.scale.set(.35,.35,1);red.position.x=-.028;red.position.y=-.02;gg.add(red);
- P.needle=new THREE.Group();const nd=box(.006,.042,.004,M('#C4161C'));nd.position.y=.019;P.needle.add(nd);P.needle.position.z=.027;gg.add(P.needle);
- gg.position.set(...ends.gauge);g.add(gg);reg(gg,'gauge');
- P.setP=p=>{P.press=p;P.needle.rotation.z=2.2-(p/300)*4.4};P.setP(0);
- return {g,P};
-}
-const NAMES={bcd:'el BCD (chaleco)',tank:'el tanque',valve:'la grifería del tanque',primary:'la segunda etapa primaria',octo:'la FAA (octopus amarillo)',inflator:'el inflador (Power)',gauge:'el manómetro',strap:'la hebilla del pecho',belt:'el cinturón de lastre',buckle:'la hebilla de liberación rápida',weights:'los plomos'};
-
-/* ---------- animaciones ---------- */
-const anims=[];const anim=(dur,fn,done)=>anims.push({t:0,dur,fn,done});
-function stepAnims(dt){for(let i=anims.length-1;i>=0;i--){const a=anims[i];a.t+=dt;const k=Math.min(1,a.t/a.dur);a.fn(k);if(k>=1){anims.splice(i,1);a.done&&a.done()}}}
-const ease=k=>k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;
-
-/* ---------- control de vista y toques ---------- */
-let down=null;const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();let onPick=null;
-stage.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY,yaw:cam.yaw,pitch:cam.pitch,drag:false};stage.setPointerCapture(e.pointerId)});
-stage.addEventListener('pointermove',e=>{if(!down)return;const dx=e.clientX-down.x,dy=e.clientY-down.y;if(Math.hypot(dx,dy)>7)down.drag=true;if(down.drag){cam.yaw=down.yaw-dx*.008;cam.pitch=Math.max(-.3,Math.min(1.1,down.pitch+dy*.006))}});
-stage.addEventListener('pointerup',e=>{if(down&&!down.drag&&onPick){const r=R.domElement.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ndc,C);const hit=ray.intersectObjects(picks.filter(m=>m.visible&&isShown(m)),false)[0];if(hit)onPick(hit.object.userData.part)}down=null});
-stage.addEventListener('wheel',e=>{e.preventDefault();cam.dist=Math.max(1.3,Math.min(6,cam.dist*(1+Math.sign(e.deltaY)*.08)))},{passive:false});
-function isShown(m){let o=m;while(o){if(!o.visible)return false;o=o.parent}return true}
-
-/* ---------- escena actual ---------- */
-let actors=new THREE.Group();S.add(actors);let tick=null,cleanup=null;
-function reset(){if(cleanup)cleanup();cleanup=null;tick=null;onPick=null;S.remove(actors);actors=new THREE.Group();S.add(actors);picks=[];for(const k in partMesh)delete partMesh[k];anims.length=0;
- document.querySelectorAll('.bar button').forEach(b=>b.classList.remove('on'))}
-function mark(n){document.querySelectorAll('.bar button').forEach(b=>b.classList.toggle('on',b.dataset.s==String(n)))}
-const meter=v=>`<div class="meter"><b style="width:${Math.round(v)}%"></b></div>`;
-const SRC='<p class="src">Basado en SNSI Rescue Diver, Teoría 1: Prevención y Gestión del Estrés (Slides 7, 12, 13, 15 y 22). Los valores del manómetro son de ejemplo.</p>';
-
-/* ================= MENÚ ================= */
-function menu(){reset();env('beach');const d=makeDiver();const r=makeRig('worn');r.g.position.y=1.2;d.g.add(r.g);makeBelt(d);r.P.setP(200);actors.add(d.g);
- cam.t.set(0,1.1,0);cam.dist=3.2;cam.pitch=.12;$('#hint3d').textContent='Arrastra para girar la vista';
- tick=(dt,t)=>{cam.yaw+=dt*.25};
- panel.innerHTML=`<p class="p-eye">Rescue Diver · Teoría 1</p><h2 class="p-h">Prevenir y gestionar el estrés</h2>
- <p class="p-t">Tres misiones cortas para practicar lo que vimos en clase. Juega en orden o elige una.</p>
- <div class="menu-c">
- <button class="mc" data-go="1"><b>1</b><span><strong>Checklist antes de bucear</strong><em>Lista del control de equipo y Buddy Check. Toca cada pieza del equipo en el buzo 3D.</em></span></button>
- <button class="mc" data-go="2"><b>2</b><span><strong>Respiración diafragmática</strong><em>Baja el estrés del buzo: 3 s de inspiración y 5 s de exhalación, con el abdomen.</em></span></button>
- <button class="mc" data-go="3"><b>3</b><span><strong>Parar · Respirar · Pensar · Actuar</strong><em>Se te inunda la máscara a 15 m. Elige bien cada paso.</em></span></button>
- </div>${SRC}`;
- panel.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(+b.dataset.go));}
-
-/* ================= ESCENA 1: CHECKLIST ================= */
-const EQ=[
- {t:'Levanta el equipo SCUBA sujetándolo por el BCD.',need:['bcd'],ok:'Bien: levantarlo por el BCD comprueba que todo está bien sujeto al tanque.'},
- {t:'Intenta respirar por ambos reguladores con el tanque cerrado.',need:['primary','octo'],all:1,ok:'Con el tanque cerrado no debe salir aire: si pudieras inspirar, habría una fuga.'},
- {t:'Abre el tanque y comprueba el manómetro para verificar que está cargado.',need:['valve'],ok:'Tanque abierto. El manómetro marca 200 bar: cargado.'},
- {t:'Intenta respirar por las dos Segundas Etapas.',need:['primary','octo'],all:1,ok:'Las dos segundas etapas dan aire sin dificultad.'},
- {t:'Infla el BCD con el Power hasta que se abran las válvulas de sobrepresión.',need:['inflator'],ok:'¡Psss! Se abrieron las válvulas de sobrepresión: el BCD retiene aire y funciona.'}];
-const BC=[
- {t:'SCUBA correctamente colocado con todas las hebillas y correas cerradas.',need:['strap'],ok:'Hebillas y correas cerradas.'},
- {t:'Chequea el sistema de lastre utilizado y del sist. de liberación rápida.',need:['buckle'],ok:'Sabes dónde está y cómo se suelta la hebilla de liberación rápida.'},
- {t:'Lastre correctamente colocado.',need:['weights'],ok:'Plomos bien repartidos en el cinturón.'},
- {t:'FAA fijada de forma visible y fácilmente accesible (no en el bolsillo).',need:['octo'],ok:'FAA visible en el triángulo del pecho: tu compañero la encuentra rápido.'},
- {t:'Manómetro fijado al BCD (no en el bolsillo).',need:['gauge'],ok:'Manómetro sujeto y a la vista.'},
- {t:'Segunda Etapa Primaria lista.',need:['primary'],ok:'Segunda etapa primaria lista.'},
- {t:'Válvula del tanque abierta.',need:['valve'],ok:'Válvula abierta del todo.'},
- {t:'Comprueba la presión del tanque.',need:['gauge'],ok:'200 bar: presión correcta para la inmersión planificada.'}];
-function scene1(){reset();mark(1);env('beach');$('#hint3d').textContent='Arrastra para girar la vista · toca las piezas del equipo';
- let phase=0,idx=0,got=new Set(),errs=0,t0=performance.now(),idle=0,rig,diver;
- function build(){S.remove(actors);actors=new THREE.Group();S.add(actors);picks=[];for(const k in partMesh)delete partMesh[k];
-  if(phase==0){rig=makeRig('stand');rig.g.position.set(0,.86,0);rig.g.rotation.y=-.35;actors.add(rig.g);cam.t.set(0,.75,0);cam.dist=2.4;cam.yaw=.55;cam.pitch=.22}
-  else{diver=makeDiver('#26323d');rig=makeRig('worn');rig.g.position.y=1.2;diver.g.add(rig.g);makeBelt(diver);rig.P.setP(200);rig.P.knob.rotation.y=Math.PI*3;actors.add(diver.g);diver.g.position.x=0;cam.t.set(0,1.15,0);cam.dist=2.8;cam.yaw=.25;cam.pitch=.1}}
- build();
- const list=()=>phase==0?EQ:BC;
- function draw(){const L=list(),cur=L[idx];
-  panel.innerHTML=`<p class="p-eye">Misión 1 · ${phase==0?'Parte A':'Parte B'}</p><h2 class="p-h">${phase==0?'Lista del control de equipo':'Lista para el Buddy Check'}</h2>
-  <p class="p-t">${phase==0?'Revisa tu propio equipo, que está sobre el banco.':'Ahora revisa el equipo de tu compañero.'} Toca en el 3D la pieza que corresponde.</p>
-  ${cur?`<div class="card"><p class="task">${esc(cur.t)}</p>${cur.all?`<p class="stat">Toca las dos piezas (${got.size}/2).</p>`:''}</div>`:''}
-  <ol class="steps">${L.map((s,i)=>`<li class="${i<idx?'done':i==idx?'cur':''}"><i>${i<idx?'✓':i+1}</i><span>${esc(s.t)}</span></li>`).join('')}</ol>
-  <div class="row"><button class="btn" id="hint">Pista</button><span class="stat">Errores: ${errs}</span></div>${SRC}`;
-  $('#hint').onclick=()=>{const c=list()[idx];if(c){c.need.forEach(p=>!got.has(p)&&blink(p));toast('Pista: busca '+c.need.filter(p=>!got.has(p)).map(p=>NAMES[p]).join(' y '))}}}
- function blink(p){anim(1.6,k=>glow(p,Math.abs(Math.sin(k*Math.PI*3))*.9),()=>glow(p,0))}
- function action(part,step){const P=rig.P;
-  if(phase==0&&idx==0)anim(1.2,k=>{rig.g.position.y=.86+Math.sin(k*Math.PI)*.18});
-  if(phase==0&&idx==1)toast('Inspiras… y no sale aire. ✓');
-  if(phase==0&&idx==2)anim(1.4,k=>{P.knob.rotation.y=ease(k)*Math.PI*3;P.setP(ease(k)*200)});
-  if(phase==0&&idx==3){const w=new THREE.Vector3();(part=='primary'?P.primary:P.octo).getWorldPosition(w);emit(w,10,.06)}
-  if(phase==0&&idx==4){anim(1.5,k=>{const s=1+ease(k)*.9;P.back.scale.z=s;P.cb.scale.set(1+ease(k)*.12,1+ease(k)*.12,1)},()=>{const w=new THREE.Vector3();P.back.getWorldPosition(w);w.y+=.3;emit(w,26,.3)})}
-  if(phase==1&&(idx==4||idx==7)&&part=='gauge')toast(idx==7?'Manómetro: 200 bar ✓':'Manómetro sujeto al BCD ✓');
-  if(phase==1&&idx==6)anim(.8,k=>P.knob.rotation.y=Math.PI*3+Math.sin(k*Math.PI)*.4);}
- onPick=part=>{idle=0;const cur=list()[idx];if(!cur)return;
-  if(cur.need.includes(part)&&!got.has(part)){got.add(part);glow(part,.5);setTimeout(()=>glow(part,0),400);action(part,cur);
-   if(!cur.all||got.size==cur.need.length){toast(cur.ok);idx++;got=new Set();
-    if(idx>=list().length){if(phase==0){setTimeout(()=>{phase=1;idx=0;build();draw();toast('Parte A completa. Ahora, el Buddy Check de tu compañero.')},1700)}else{setTimeout(done,900)}}}
-   draw();}
-  else if(got.has(part)){toast('Ya revisaste '+NAMES[part]+'. Falta la otra pieza.')}
-  else{errs++;toast('Eso es '+NAMES[part]+'. Busca '+cur.need.filter(p=>!got.has(p)).map(p=>NAMES[p]).join(' y ')+'.',true);draw()}};
- function done(){const secs=Math.round((performance.now()-t0)/1000);onPick=null;
-  panel.innerHTML=`<p class="p-eye">Misión 1 completa</p><h2 class="p-h">Equipo listo, mente tranquila</h2>
-  <div class="card"><p class="task">${EQ.length+BC.length} comprobaciones en ${secs} s · ${errs} ${errs==1?'error':'errores'}</p></div>
-  <p class="p-t">Una lista hecha siempre igual se vuelve un hábito automático. Así evitas los <b>errores armando el equipo y los olvidos</b>, que son a la vez causa y signo de estrés antes de la inmersión.</p>
-  <div class="row"><button class="btn pri" id="nx">Siguiente: respiración</button><button class="btn" id="rp">Repetir</button></div>${SRC}`;
-  $('#nx').onclick=()=>go(2);$('#rp').onclick=()=>go(1)}
- tick=dt=>{idle+=dt;if(idle>9){idle=0;const c=list()[idx];if(c)c.need.forEach(p=>!got.has(p)&&blink(p))}};
- draw();}
-
-/* ================= ESCENA 2: RESPIRACIÓN ================= */
-function scene2(){reset();mark(2);env('water');$('#hint3d').textContent='Arrastra para girar la vista';
- const d=makeDiver();const r=makeRig('worn');r.g.position.y=1.2;d.g.add(r.g);makeBelt(d);r.P.setP(160);actors.add(d.g);
- cam.t.set(0,1.3,0);cam.dist=2.3;cam.yaw=.35;cam.pitch=.05;
- let mode='stress',breath=0,stress=85,good=0,holding=false,pressT=0,relT=0,inh=0,waitEx=false,clock=0,bubT=0,doneF=false;
- const P=d.P,chest0=P.chest.position.y,arms0=P.arms.position.y;
- panel.innerHTML=`<p class="p-eye">Misión 2</p><h2 class="p-h">Controlar el estrés con la respiración</h2>
- <p class="p-t">El buzo está estresado: respira <b>alto</b> (clavicular), rápido y superficial. Mira la diferencia y luego guía su respiración.</p>
- <p class="stat" style="margin:0">Nivel de estrés</p><div id="mt">${meter(stress)}</div>
- <p class="stat" id="cy">Ciclos correctos: 0 / 5</p>
- <div class="ring" id="ring"><div><span id="cnt">3 + 5</span><small id="ph">Listo</small></div></div>
- <button class="big" id="hold">Mantén pulsado para INSPIRAR · suelta para EXHALAR</button>
- <div class="row" style="margin:12px 0"><button class="btn" id="vC">Ver clavicular</button><button class="btn" id="vD">Ver diafragmática</button></div>
- <p class="fb" id="fb">Pon una mano en tu abdomen. Inspira por la boca 3 s llenando el abdomen (no el pecho) y exhala 5 s: <b>alarga la exhalación</b>. En ordenador también puedes usar la barra espaciadora.</p>${SRC}`;
- const fb=(m,ok)=>{const e=$('#fb');e.innerHTML=m;e.className=ok?'fb ok':'fb'};
- $('#vC').onclick=()=>{mode='clav';fb('<b>Respiración alta (clavicular):</b> suben los hombros y el pecho. Es rápida y típica del estrés.')};
- $('#vD').onclick=()=>{mode='diaf';fb('<b>Respiración baja (diafragmática):</b> se mueve el abdomen; el pecho y los hombros quedan quietos. Es lenta y profunda: la que buscamos al bucear.',1)};
- const btn=$('#hold');
- function press(){if(doneF||holding)return;holding=true;btn.classList.add('hold');mode='player';
-  if(waitEx){waitEx=false;const ex=(performance.now()-relT)/1000;if(ex<4.2){stress=Math.min(100,stress+5);fb('Exhalaste solo '+ex.toFixed(1)+' s. <b>Alarga la exhalación</b> hasta 5 s.')}}
-  pressT=performance.now()}
- function release(){if(!holding)return;holding=false;btn.classList.remove('hold');relT=performance.now();inh=(relT-pressT)/1000;
-  if(inh<2.3){stress=Math.min(100,stress+4);fb('Inspiraste '+inh.toFixed(1)+' s: muy rápido. Cuenta despacio <b>1, 2, 3</b>.');waitEx=false}
-  else if(inh>4.3){fb('Inspiraste '+inh.toFixed(1)+' s: con 3 s basta. Ahora exhala lento.');waitEx=false}
-  else{waitEx=true;fb('Buena inspiración ('+inh.toFixed(1)+' s). Ahora exhala despacio… 1, 2, 3, 4, 5.',1)}}
- btn.addEventListener('pointerdown',e=>{e.preventDefault();try{btn.setPointerCapture(e.pointerId)}catch(_){}press()});['pointerup','pointercancel','pointerleave'].forEach(n=>btn.addEventListener(n,release));
- const kd=e=>{if(e.code=='Space'&&!e.repeat){e.preventDefault();press()}},ku=e=>{if(e.code=='Space'){e.preventDefault();release()}};
- addEventListener('keydown',kd);addEventListener('keyup',ku);cleanup=()=>{removeEventListener('keydown',kd);removeEventListener('keyup',ku)};
- function win(){doneF=true;mode='calm';fb('¡Lo lograste! El buzo respira lento y profundo. Estrés bajo control.',1);
-  setTimeout(()=>{panel.innerHTML=`<p class="p-eye">Misión 2 completa</p><h2 class="p-h">Respira bajo, lento y largo</h2>
-  <div class="card"><p class="task">Inspiración 3 s + Exhalación 5 s</p></div>
-  <p class="p-t">La ansiedad y el estrés cambian la frecuencia y el modo de respirar. Una respiración diafragmática, con la <b>exhalación más larga</b>, ayuda a recuperar el control y ahorra aire.</p>
-  <p class="p-t">Entrénala en seco junto con el <b>entrenamiento autógeno</b>, un método para relajarse y concentrarse.</p>
-  <div class="row"><button class="btn pri" id="nx">Siguiente: Parar · Respirar</button><button class="btn" id="rp">Repetir</button></div>${SRC}`;$('#nx').onclick=()=>go(3);$('#rp').onclick=()=>go(2)},2600)}
- tick=(dt,t)=>{clock+=dt;const mouth=P.mouth.clone();d.g.localToWorld(mouth);
-  d.g.position.y=Math.sin(t*.8)*.04;
-  let chestUp=0,armsUp=0,belly=0;
-  if(mode=='stress'||mode=='clav'){const f=mode=='stress'?Math.sin(t*5.2):Math.sin(t*2.6);chestUp=Math.max(0,f)*.03;armsUp=Math.max(0,f)*.035;bubT-=dt;if(bubT<=0){emit(mouth,mode=='stress'?7:4);bubT=mode=='stress'?.45:1.1}}
-  else if(mode=='diaf'){const k=(clock%8);breath=k<3?k/3:1-(k-3)/5;belly=breath;if(k>3.2&&Math.random()<.25)emit(mouth,2)}
-  else if(mode=='player'){breath=holding?Math.min(1,breath+dt/3):Math.max(0,breath-dt/5);belly=breath;if(!holding&&breath>0.02&&Math.random()<.35)emit(mouth,2)}
-  else if(mode=='calm'){const k=(clock%8);breath=k<3?k/3:1-(k-3)/5;belly=breath;if(k>3.2&&Math.random()<.12)emit(mouth,2)}
-  P.chest.position.y=chest0+chestUp;P.arms.position.y=arms0+armsUp;P.belly.scale.z=.9+.42*belly;P.belly.scale.x=1+.08*belly;
-  if(mode=='player'||mode=='calm'){const ring=$('#ring');if(ring){ring.style.transform=`scale(${.82+.28*breath})`;
-   const c=$('#cnt'),ph=$('#ph');if(holding){c.textContent=Math.min(3,Math.floor((performance.now()-pressT)/1000)+1);ph.textContent='Inspira'}
-   else if(waitEx){const ex=(performance.now()-relT)/1000;c.textContent=Math.min(5,Math.floor(ex)+1);ph.textContent='Exhala';
-    if(ex>=4.6){waitEx=false;good++;stress=Math.max(5,stress-16);fb('¡Ciclo correcto! Inspiración '+inh.toFixed(1)+' s y exhalación larga. Sigue así.',1);if(good>=5)win()}}
-   else{c.textContent='·';ph.textContent='Mantén para inspirar'}}}
-  const m=$('#mt');if(m&&!doneF)m.innerHTML=meter(stress);const cy=$('#cy');if(cy)cy.textContent='Ciclos correctos: '+Math.min(good,5)+' / 5';};
+function makeTankProp(col) { const g = new THREE.Group(); const b = cyl(.1, .1, .6, M(col, { metalness: .3, roughness: .35 })); g.add(b); const v = cyl(.03, .03, .1, M('#c9ced3', { metalness: .8 })); v.position.y = .35; g.add(v); return g; }
+function makePalm() { const g = new THREE.Group(); const t = cyl(.12, .2, 4.2, M('#8d6e4e', { roughness: 1 }), 8); t.position.y = 2.1; t.rotation.z = .08; g.add(t); for (let i = 0; i < 6; i++) { const l = mesh(new THREE.ConeGeometry(.35, 2.4, 5), M('#3f8f4a', { roughness: .9 })); l.position.set(Math.cos(i) * .9, 4.1, Math.sin(i) * .9); l.rotation.z = Math.PI / 2.2; l.rotation.y = -i; g.add(l); } return g; }
+function makeUmbrella() { const g = new THREE.Group(); const p = cyl(.04, .04, 2.4, M('#eeeeee'), 6); p.position.y = 1.2; g.add(p); const top = mesh(new THREE.ConeGeometry(1.4, .6, 10), M('#8B1A1A')); top.position.y = 2.4; g.add(top); return g; }
+function makeSign(text, col) {
+ const cv = document.createElement('canvas'); cv.width = 512; cv.height = 96; const x = cv.getContext('2d');
+ x.fillStyle = col; x.fillRect(0, 0, 512, 96); x.fillStyle = '#F5BE0A'; x.fillRect(0, 88, 512, 8);
+ x.fillStyle = '#FBF7F4'; x.font = '800 40px Inter, Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, 256, 46);
+ const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+ const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t })); s.scale.set(3.2, .6, 1); return s;
 }
 
-/* ================= ESCENA 3: PARAR · RESPIRAR · PENSAR · ACTUAR ================= */
-const COP=[
- {k:'PARAR',q:'A 15 m se te inunda la máscara. Sientes el agua en la nariz y el corazón se acelera. ¿Qué haces primero?',o:[
-  ['Me detengo, me estabilizo y busco una referencia: mi compañero o el fondo.',1,'Correcto: parar corta la reacción instintiva.'],
-  ['Subo rápido a la superficie para quitarme la máscara.',0,'Esa es la respuesta de huida. Un ascenso rápido puede causar lesiones graves. Primero, PARAR.'],
-  ['Aleteo más fuerte para salir de la situación.',0,'Más esfuerzo = respiración más rápida y más estrés. Primero, PARAR.']]},
- {k:'RESPIRAR',q:'Ya estás quieto. El regulador sigue en tu boca. ¿Cómo respiras?',o:[
-  ['Lento por el regulador, llenando el abdomen y alargando la exhalación.',1,'Correcto: la respiración diafragmática te devuelve el control.'],
-  ['Contengo la respiración hasta que pase.',0,'Nunca contengas la respiración bajo el agua. Respira lento y continuo.'],
-  ['Me quito el regulador para respirar mejor.',0,'Sin regulador no hay aire. Mantenlo en la boca y respira despacio.']]},
- {k:'PENSAR',q:'Ya respiras con calma. ¿Qué piensas?',o:[
-  ['Es agua en la máscara. Sé vaciarla y mi aire está bien.',1,'Correcto: percibes que tienes la capacidad de resolverlo. Eso es estrés positivo.'],
-  ['Es grave, no tengo solución.',0,'Percibir incapacidad lleva al estrés negativo. Recuerda lo que has entrenado.'],
-  ['Mejor ignoro el problema y sigo buceando.',0,'Pensar es evaluar qué pasa y qué opciones tienes, no ignorarlo.']]},
- {k:'ACTUAR',q:'Es momento de actuar. ¿Qué haces?',o:[
-  ['Sujeto la parte de arriba del marco, miro un poco hacia arriba y exhalo por la nariz hasta vaciarla.',1,'¡Máscara vaciada! Actuaste con calma.'],
-  ['Me quito la máscara y sigo la inmersión sin ella.',0,'Sin máscara no ves bien y el estrés aumenta. Vacíala con la técnica que entrenaste.'],
-  ['Hago señal de pánico y suelto el regulador.',0,'Soltar el regulador te deja sin aire. Actúa con la técnica entrenada.']]}];
-function scene3(){reset();mark(3);env('water');$('#hint3d').textContent='Arrastra para girar la vista';
- const d=makeDiver();const r=makeRig('worn');r.g.position.y=1.2;d.g.add(r.g);makeBelt(d);r.P.setP(150);actors.add(d.g);
- const b=makeDiver('#3a2a2a');const br=makeRig('worn');br.g.position.y=1.2;b.g.add(br.g);makeBelt(b);b.g.position.set(1.1,0,-.7);b.g.rotation.y=-.6;actors.add(b.g);
- cam.t.set(0,1.45,0);cam.dist=1.9;cam.yaw=.3;cam.pitch=.06;
- let i=0,stress=40,errs=0,level=0,finished=false,bt=0;const P=d.P;
- anim(2.5,k=>{level=ease(k)*.75;P.maskWater.scale.y=Math.max(.001,level)});
- function draw(msg){const c=COP[i];
-  panel.innerHTML=`<p class="p-eye">Misión 3 · Gestión del estrés</p><h2 class="p-h">Parar · Respirar · Pensar · Actuar</h2>
-  <div class="cop">${COP.map((s,j)=>`<span class="${j<i?'ok':j==i?'on':''}">${s.k}</span>`).join('')}</div>
-  <p class="stat" style="margin:0">Nivel de estrés</p><div id="mt">${meter(stress)}</div>
-  ${msg||''}
-  <div class="card"><p class="task">${esc(c.q)}</p></div>
-  <div id="ops">${c.o.map((o,j)=>[o,j]).sort(()=>Math.random()-.5).map(([o,j])=>`<button class="opt" data-j="${j}">${esc(o[0])}</button>`).join('')}</div>${SRC}`;
-  panel.querySelectorAll('.opt').forEach(x=>x.onclick=()=>choose(+x.dataset.j))}
- function choose(j){const o=COP[i].o[j];
-  if(o[1]){stress=Math.max(5,stress-15);i++;
-   if(i>=COP.length)return end(o[2]);
-   if(i==2){d.P.arms.position.y=0}
-   draw(`<p class="fb ok">${esc(o[2])}</p>`)}
-  else{errs++;stress=Math.min(100,stress+15);draw(`<p class="fb">${esc(o[2])}</p>`)}}
- function end(msg){finished=true;const nose=P.nose.clone();d.g.localToWorld(nose);
-  anim(2.2,k=>{P.maskWater.scale.y=Math.max(.001,.75*(1-ease(k)));if(Math.random()<.5)emit(nose,3,.05)});
-  panel.innerHTML=`<p class="p-eye">Misión 3 completa</p><h2 class="p-h">Problema resuelto con calma</h2>
-  <div class="cop">${COP.map(s=>`<span class="ok">${s.k}</span>`).join('')}</div>
-  <p class="fb ok">${esc(msg)}</p>
-  <div class="card"><p class="task">${errs==0?'¡Sin errores!':errs+(errs==1?' decisión para repasar':' decisiones para repasar')}</p></div>
-  <p class="p-t">Parar, Respirar, Pensar y Actuar convierte una reacción instintiva en una respuesta pensada. A largo plazo, el estrés se gestiona con <b>entrenamiento y preparación</b> y creando una <b>cultura de la seguridad</b>.</p>
-  <div class="row"><button class="btn pri" id="mn">Volver al menú</button><button class="btn" id="rp">Repetir</button></div>${SRC}`;
-  $('#mn').onclick=()=>go(0);$('#rp').onclick=()=>go(3)}
- tick=(dt,t)=>{d.g.position.y=Math.sin(t*.8)*.03;b.g.position.y=Math.sin(t*.8+1)*.03;
-  if(!finished){stress=Math.min(100,stress+dt*1.5);const m=$('#mt');if(m)m.innerHTML=meter(stress)}
-  bt-=dt;if(bt<=0){const mouth=P.mouth.clone();d.g.localToWorld(mouth);const fast=!finished&&i<2;emit(mouth,fast?6:3);
-   const bm=b.P.mouth.clone();b.g.localToWorld(bm);emit(bm,3);bt=fast?.6:1.6}
-  if(!finished&&i<2){d.P.arms.position.y=Math.max(0,Math.sin(t*5))*.03}};
- draw();}
+/* ================= burbujas ================= */
+const bubM = M('#e6f8ff', { transparent: true, opacity: .7, roughness: .1 });
+const bubbles = []; for (let i = 0; i < 160; i++) { const b = sph(1, bubM); b.visible = false; S.add(b); bubbles.push({ m: b, life: 0, v: 0 }); }
+function emit(pos, n = 5, sp = .04) { for (let k = 0; k < n; k++) { const b = bubbles.find(x => x.life <= 0); if (!b) return; b.life = 1.4 + Math.random(); b.m.visible = true; b.m.scale.setScalar(.01 + Math.random() * .02); b.m.position.copy(pos).add(new THREE.Vector3((Math.random() - .5) * sp, Math.random() * .03, (Math.random() - .5) * sp)); b.v = .35 + Math.random() * .35; } }
+function stepBubbles(dt) { for (const b of bubbles) if (b.life > 0) { b.life -= dt; b.m.position.y += b.v * dt; if (b.m.position.y > POOL.w && b.underwater) b.life = 0; if (b.life <= 0) b.m.visible = false; } }
 
-/* ---------- navegación y bucle ---------- */
-function go(n){[menu,scene1,scene2,scene3][n]();panel.scrollTop=0}
-$('#bMenu').onclick=()=>go(0);document.querySelectorAll('.bar .sc').forEach(b=>b.onclick=()=>go(+b.dataset.s));
-let last=performance.now();
-function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;const t=now/1000;
- if(tick)tick(dt,t);stepAnims(dt);stepBubbles(dt);placeCam();R.render(S,C);requestAnimationFrame(loop)}
-go(0);requestAnimationFrame(loop);
-}}
+/* ================= buzo y equipo ================= */
+function makeAvatar(ci, name) {
+ const col = COLORS[ci % COLORS.length];
+ const av = { g: new THREE.Group(), body: new THREE.Group(), P: {}, parts: {}, meshes: [] };
+ const reg = (o, part) => o.traverse(m => { if (m.isMesh) { m.material = m.material.clone(); m.userData.part = part; av.meshes.push(m); (av.parts[part] = av.parts[part] || []).push(m); } });
+ av.g.add(av.body);
+ const g = av.body, P = av.P, suit = M(col[0]), skin = M('#d9a27e');
+ P.legs = [];
+ for (const s of [-1, 1]) { const hip = new THREE.Group(); hip.position.set(s * .1, .88, 0); const leg = cyl(.075, .065, .82, suit); leg.position.y = -.42; hip.add(leg); const fin = box(.17, .03, .44, M(col[1])); fin.position.set(0, -.85, .13); hip.add(fin); g.add(hip); P.legs.push(hip); }
+ const torso = cyl(.2, .19, .64, suit); torso.position.y = 1.2; g.add(torso);
+ P.chest = sph(.2, suit); P.chest.position.set(0, 1.42, .02); P.chest.scale.set(1, .7, .85); g.add(P.chest);
+ P.belly = sph(.19, suit); P.belly.position.set(0, 1.04, .03); P.belly.scale.set(1, .8, .9); g.add(P.belly);
+ P.arms = new THREE.Group(); g.add(P.arms);
+ for (const s of [-1, 1]) { const a = new THREE.Group(); a.position.set(s * .27, 1.47, 0); const up = cyl(.06, .05, .58, suit); up.position.y = -.29; a.add(up); const h = sph(.055, M('#14181c')); h.position.y = -.6; a.add(h); a.rotation.z = s * .18; P.arms.add(a); }
+ const head = sph(.14, suit); head.position.y = 1.72; g.add(head);
+ const face = sph(.1, skin); face.position.set(0, 1.69, .08); face.scale.set(1, 1.05, .55); g.add(face);
+ const frame = box(.2, .085, .05, M('#111')); frame.position.set(0, 1.735, .135); g.add(frame);
+ const glass = box(.17, .065, .012, M('#bfe7ff', { transparent: true, opacity: .45, roughness: .05 })); glass.position.set(0, 1.735, .162); g.add(glass);
+ const wg = new THREE.BoxGeometry(.168, .064, .014); wg.translate(0, .032, 0);
+ P.maskWater = mesh(wg, M('#2a7fb5', { transparent: true, opacity: .85 })); P.maskWater.position.set(0, 1.703, .163); P.maskWater.scale.y = .001; g.add(P.maskWater);
+ P.mouth = new THREE.Vector3(0, 1.62, .2); P.nose = new THREE.Vector3(0, 1.7, .17);
+ // cinturón
+ const belt = mesh(new THREE.TorusGeometry(.212, .022, 8, 28), M('#111')); belt.rotation.x = Math.PI / 2; belt.position.y = .93; g.add(belt); reg(belt, 'belt');
+ const buckle = box(.08, .055, .03, M('#c9ced3', { metalness: .8, roughness: .25 })); buckle.position.set(0, .93, .22); g.add(buckle); reg(buckle, 'buckle');
+ const w = new THREE.Group(); for (const s of [-1, 1]) { const b = box(.07, .065, .05, M('#7c848b', { metalness: .4 })); b.position.set(s * .16, .93, .15); b.rotation.y = s * .6; w.add(b); } g.add(w); reg(w, 'weights');
+ // equipo puesto
+ const rig = makeRig('worn', col[1], reg); rig.g.position.y = 1.2; g.add(rig.g); Object.assign(P, rig.P);
+ // anillo de ayuda y etiqueta
+ P.helpRing = mesh(new THREE.TorusGeometry(.6, .05, 6, 28), new THREE.MeshBasicMaterial({ color: '#ff3b3b' })); P.helpRing.rotation.x = Math.PI / 2; P.helpRing.position.y = .05; P.helpRing.visible = false; av.g.add(P.helpRing);
+ av.label = makeLabel(); av.label.position.y = 2.25; av.g.add(av.label); av.setLabel = (n, st) => drawLabel(av.label, n, st); av.setLabel(name, '');
+ return av;
+}
+function makeLabel() { const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128; const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true })); s.scale.set(1.9, .48, 1); s.userData.cv = cv; s.userData.key = ''; s.renderOrder = 10; return s; }
+function drawLabel(s, n, st) { const key = n + '|' + st; if (s.userData.key === key) return; s.userData.key = key; const cv = s.userData.cv, x = cv.getContext('2d'); x.clearRect(0, 0, 512, 128); x.font = '800 44px Inter, Arial'; x.textAlign = 'center'; const w = Math.min(500, x.measureText(n).width + 40); x.fillStyle = 'rgba(30,26,26,.78)'; x.beginPath(); x.roundRect(256 - w / 2, 8, w, 60, 18); x.fill(); x.fillStyle = '#FBF7F4'; x.fillText(n, 256, 54, 480); if (st) { x.font = '800 32px Inter, Arial'; const w2 = Math.min(500, x.measureText(st).width + 30); x.fillStyle = st.startsWith('!') ? '#C4161C' : '#1F7A3A'; x.beginPath(); x.roundRect(256 - w2 / 2, 74, w2, 46, 14); x.fill(); x.fillStyle = '#fff'; x.fillText(st.replace(/^!/, ''), 256, 108, 480); } s.material.map.needsUpdate = true; }
+function makeRig(mode, tankCol, reg) {
+ const g = new THREE.Group(), P = {}, black = M('#202326'), chrome = M('#c9ced3', { metalness: .85, roughness: .22 });
+ const bcd = new THREE.Group(); g.add(bcd);
+ const back = box(.4, .55, .07, black); back.position.set(0, .02, -.25); bcd.add(back); P.back = back;
+ for (const s of [-1, 1]) { const st = mesh(new THREE.TorusGeometry(.21, .026, 6, 16, Math.PI), black); st.rotation.y = Math.PI / 2; st.position.set(s * .13, .12, 0); bcd.add(st); }
+ const cb = mesh(new THREE.TorusGeometry(.226, .03, 6, 24), black); cb.rotation.x = Math.PI / 2; cb.position.y = -.2; bcd.add(cb); P.cb = cb;
+ reg(bcd, 'bcd');
+ const strap = box(.25, .035, .022, M('#C4161C')); strap.position.set(0, .15, .218); g.add(strap); reg(strap, 'strap');
+ const tank = new THREE.Group(); const tb = cyl(.1, .1, .6, M(tankCol, { metalness: .3, roughness: .35 })); tb.position.set(0, .03, -.4); tank.add(tb);
+ for (const y of [.33, -.27]) { const c = sph(.1, tb.material); c.position.set(0, y, -.4); c.scale.y = .45; tank.add(c); } g.add(tank); reg(tank, 'tank');
+ const valve = new THREE.Group(); const v = cyl(.034, .034, .09, chrome); v.position.set(0, .41, -.4); valve.add(v);
+ const fs = box(.075, .06, .06, chrome); fs.position.set(0, .45, -.37); valve.add(fs);
+ P.knob = cyl(.042, .042, .025, M('#111'), 12); P.knob.rotation.x = Math.PI / 2; P.knob.position.set(0, .42, -.48); valve.add(P.knob);
+ g.add(valve); reg(valve, 'valve');
+ const F = [0, .45, -.36], worn = mode == 'worn';
+ const ends = { primary: worn ? [0, .42, .17] : [.3, -.34, .26], octo: worn ? [.13, .1, .26] : [.45, -.34, .12], infl: [-.14, .12, .25], gauge: worn ? [-.24, -.4, .13] : [-.4, -.34, .22] };
+ const hose = M('#1a1a1a');
+ g.add(tube([F, [.12, .52, -.3], [.2, .48, worn ? 0 : .1], worn ? [.1, .45, .17] : [.3, 0, .3], ends.primary], hose));
+ g.add(tube([F, [.2, .36, -.3], [.28, worn ? .2 : -.05, .05], ends.octo], M('#F5BE0A')));
+ g.add(tube([F, [-.12, .52, -.3], [-.2, .4, .06], ends.infl], hose));
+ g.add(tube([F, [-.18, .3, -.42], [-.3, worn ? -.1 : -.2, -.1], ends.gauge], hose));
+ const reg2 = (p, col, name) => { const r = new THREE.Group(); const b = cyl(.038, .038, .065, M(col), 14); b.rotation.x = Math.PI / 2; r.add(b); const mp = box(.05, .02, .03, M('#333')); mp.position.z = .04; r.add(mp); r.position.set(...p); g.add(r); reg(r, name); return r; };
+ P.primary = reg2(ends.primary, '#111', 'primary'); P.octo = reg2(ends.octo, '#F5BE0A', 'octo');
+ const inf = new THREE.Group(); inf.add(box(.045, .09, .045, M('#2b2f33'))); const bt = cyl(.016, .016, .02, M('#C4161C'), 10); bt.rotation.x = Math.PI / 2; bt.position.set(0, .03, .03); inf.add(bt); inf.position.set(...ends.infl); g.add(inf); reg(inf, 'inflator');
+ const gg = new THREE.Group(); const gb = cyl(.06, .06, .04, M('#111'), 20); gb.rotation.x = Math.PI / 2; gg.add(gb); const gf = cyl(.05, .05, .005, M('#f4f1ea'), 20); gf.rotation.x = Math.PI / 2; gf.position.z = .022; gg.add(gf);
+ P.needle = new THREE.Group(); const nd = box(.006, .042, .004, M('#C4161C')); nd.position.y = .019; P.needle.add(nd); P.needle.position.z = .027; gg.add(P.needle);
+ gg.position.set(...ends.gauge); g.add(gg); reg(gg, 'gauge');
+ P.setP = p => { P.press = p; P.needle.rotation.z = 2.2 - (p / 300) * 4.4; }; P.setP(worn ? 200 : 0);
+ return { g, P };
+}
+const NAMES = { bcd: 'el BCD (chaleco)', tank: 'el tanque', valve: 'la grifería del tanque', primary: 'la segunda etapa primaria', octo: 'la FAA (octopus amarillo)', inflator: 'el inflador (Power)', gauge: 'el manómetro', strap: 'la hebilla del pecho', belt: 'el cinturón de lastre', buckle: 'la hebilla de liberación rápida', weights: 'los plomos' };
+function glow(av, part, v) { (av.parts[part] || []).forEach(m => m.material.emissive && m.material.emissive.setRGB(v, v * .75, 0)); }
+
+/* ================= estaciones y NPC ================= */
+const BENCH = { x: 4, z: -9 }, DRILL = { x: -10, z: 0 };
+let drillRing = null;
+const npc = {}; let benchRig = null; const benchAv = { parts: {}, meshes: [] };
+
+/* ================= animaciones ================= */
+const anims = []; const anim = (dur, fn, done) => anims.push({ t: 0, dur, fn, done });
+function stepAnims(dt) { for (let i = anims.length - 1; i >= 0; i--) { const a = anims[i]; a.t += dt; const k = Math.min(1, a.t / a.dur); a.fn(k); if (k >= 1) { anims.splice(i, 1); a.done && a.done(); } } }
+
+/* ================= entrada ================= */
+let player = null, playing = false, quality = 2;
+const keys = {}; const joy = { x: 0, y: 0, id: null };
+let camYaw = 0, camPitch = .38, camDist = 5.2; let focus = null;
+const camPos = new THREE.Vector3(0, 4, 18), camTgt = new THREE.Vector3(0, 1, 10);
+
+$('bEnter').onclick = () => {
+ if (!R) return;
+ const n = $('iName').value.trim(); if (n.length < 3) { $('lobbyMsg').textContent = 'Escribe tu nombre y apellido para entrar.'; $('iName').focus(); return; }
+ me.name = n.slice(0, 28); me.group = $('iGroup').value.trim().slice(0, 20); me.room = ($('iRoom').value.trim() || 'BUCEO-1').toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 20) || 'BUCEO-1';
+ quality = +$('iQ').value; store.set('bec-n', me.name); store.set('bec-g', me.group); store.set('bec-r', me.room); store.set('bec-c', String(me.c));
+ start();
+};
+function start() {
+ R.setPixelRatio(quality == 1 ? Math.min(devicePixelRatio, 2) : quality == 2 ? Math.min(devicePixelRatio, 1.25) : 1);
+ resize(); buildWorld(quality);
+ player = makeAvatar(me.c, me.name); S.add(player.g);
+ me.x = 0 + (Math.random() - .5) * 3; me.z = 11; me.r = Math.PI;
+ npc.buddy = makeAvatar(2, 'Compa (práctica)'); place(npc.buddy.g, -1.5, 0, 7.5, Math.PI * .85); obst.push({ x: -1.5, z: 7.5, r: .55 });
+ npc.diego = makeAvatar(1, 'Diego'); place(npc.diego.g, 19.5, 0, 1.2, -Math.PI / 2); obst.push({ x: 19.5, z: 1.2, r: .55 }); npc.diego.stress = 90; npc.diego.setLabel('Diego', '!Estresado');
+ benchRig = makeRig('stand', COLORS[me.c][1], (o, part) => o.traverse(m => { if (m.isMesh) { m.material = m.material.clone(); m.userData.part = part; benchAv.meshes.push(m); (benchAv.parts[part] = benchAv.parts[part] || []).push(m); } }));
+ benchRig.g.position.set(BENCH.x, 1.21, BENCH.z); benchRig.g.rotation.y = .4; S.add(benchRig.g); benchAv.P = benchRig.P;
+ $('lobby').classList.add('hidden'); $('hud').classList.remove('hidden'); playing = true;
+ drawMis(); drawTeam(); toast('Bienvenido/a, ' + me.name.split(' ')[0] + '. Empieza por el banco de equipo (1).');
+ connect();
+}
+addEventListener('keydown', e => { if (!playing) return; if (actKey && actKey(e)) return; const k = e.code; keys[k] = true; if (k == 'KeyE' && !e.repeat) doAction(); if (k == 'Escape' && act) closeAct(); });
+addEventListener('keyup', e => { if (actKeyUp && actKeyUp(e)) return; keys[e.code] = false; });
+const jEl = $('joy'), jK = $('joyK');
+jEl.addEventListener('pointerdown', e => { joy.id = e.pointerId; jEl.setPointerCapture(e.pointerId); jMove(e); });
+jEl.addEventListener('pointermove', e => { if (joy.id === e.pointerId) jMove(e); });
+const jEnd = () => { joy.id = null; joy.x = joy.y = 0; jK.style.transform = ''; };
+jEl.addEventListener('pointerup', jEnd); jEl.addEventListener('pointercancel', jEnd);
+function jMove(e) { const r = jEl.getBoundingClientRect(); let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2); const d = Math.hypot(dx, dy), m = 45; if (d > m) { dx *= m / d; dy *= m / d; } joy.x = dx / m; joy.y = dy / m; jK.style.transform = `translate(${dx}px,${dy}px)`; }
+$('bAct').onclick = () => doAction();
+$('bHelp').onclick = () => startHelped();
+let drag = null; const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(); let pickTarget = null, onPick = null;
+canvas.addEventListener('pointerdown', e => { if (!playing) return; drag = { x: e.clientX, y: e.clientY, id: e.pointerId, moved: false, yaw: camYaw, pitch: camPitch }; });
+addEventListener('pointermove', e => { if (!drag || drag.id !== e.pointerId) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.hypot(dx, dy) > 7) drag.moved = true; if (drag.moved && !focus) { camYaw = drag.yaw - dx * .006; camPitch = clamp(drag.pitch + dy * .004, .05, 1.1); } });
+addEventListener('pointerup', e => { if (!drag || drag.id !== e.pointerId) return; if (!drag.moved && pickTarget && onPick) { ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, C); const hit = ray.intersectObjects(pickTarget.meshes, false)[0]; if (hit) onPick(hit.object.userData.part); } drag = null; });
+canvas.addEventListener('wheel', e => { e.preventDefault(); camDist = clamp(camDist * (1 + Math.sign(e.deltaY) * .08), 2.5, 10); }, { passive: false });
+
+/* ================= zonas y movimiento ================= */
+function zone(x, z) {
+ if (x > POOL.x0 && x < POOL.x1 && z > POOL.z0 && z < POOL.z1) return 'pool';
+ if (x >= DECK.x0 && x <= DECK.x1 && z >= DECK.z0 && z <= DECK.z1) return 'deck';
+ if (x > DECK.x1 && x <= 16.3 && z > -1.3 && z < 1.3) return 'dock';
+ if (x > 16.3 && x < 24 && z > -2.8 && z < 2.8) return 'boat';
+ return null;
+}
+let blockT = 0;
+function movePlayer(dt) {
+ let ix = 0, iz = 0;
+ if (keys.KeyW || keys.ArrowUp) iz -= 1; if (keys.KeyS || keys.ArrowDown) iz += 1; if (keys.KeyA || keys.ArrowLeft) ix -= 1; if (keys.KeyD || keys.ArrowRight) ix += 1;
+ ix += joy.x; iz += joy.y;
+ const len = Math.hypot(ix, iz); let moving = false;
+ if (len > .08 && !act) {
+  const s = Math.sin(camYaw), c = Math.cos(camYaw);
+  const fx = -s, fz = -c, rx = c, rz = -s;
+  let dx = (rx * ix + fx * -iz), dz = (rz * ix + fz * -iz); const l = Math.hypot(dx, dz); dx /= l; dz /= l;
+  const sp = (me.swim ? 2.2 : 4.2) * Math.min(1, len) * dt;
+  let nx = me.x + dx * sp, nz = me.z + dz * sp;
+  for (const o of obst) { const ddx = nx - o.x, ddz = nz - o.z, d = Math.hypot(ddx, ddz); if (d < o.r + .35) { nx = o.x + ddx / d * (o.r + .35); nz = o.z + ddz / d * (o.r + .35); } }
+  const zn = zone(nx, nz);
+  if (zn === 'pool' && !buddyOk && !me.swim) { if (blockT <= 0) { toast('Antes de entrar al agua, haz el Buddy Check con un compañero (estación 2).', true); blockT = 4; } }
+  else if (zn) { me.x = nx; me.z = nz; moving = true; }
+  me.r = Math.atan2(dx, dz);
+ }
+ blockT -= dt;
+ const zn = zone(me.x, me.z); me.swim = zn === 'pool';
+ const ty = me.drill ? -2.55 : me.swim ? -1.45 : 0; me.y += (ty - me.y) * Math.min(1, dt * 4);
+ return moving;
+}
+function poseAvatar(av, x, y, z, r, swim, moving, t, br, help, mk) {
+ av.g.position.set(x, y, z);
+ let dr = r - av.g.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); av.g.rotation.y += dr * .25;
+ const P = av.P; const tilt = swim ? 1.25 : 0; av.body.rotation.x += (tilt - av.body.rotation.x) * .12; av.body.position.y = swim ? .9 : 0;
+ const ph = t * (swim ? 7 : 9);
+ P.legs[0].rotation.x = moving || swim ? Math.sin(ph) * (swim ? .35 : .5) : 0; P.legs[1].rotation.x = -P.legs[0].rotation.x;
+ P.arms.rotation.x = swim ? -.2 : 0;
+ const fast = help ? Math.max(0, Math.sin(t * 5.2)) : 0;
+ P.chest.position.y = 1.42 + fast * .03; P.arms.position.y = fast * .035;
+ P.belly.scale.z = .9 + .42 * (br || 0); P.belly.scale.x = 1 + .08 * (br || 0);
+ P.maskWater.scale.y = Math.max(.001, mk || 0);
+ P.helpRing.visible = !!help;
+ av.label.position.y = swim ? 1.1 : 2.25;
+}
+
+/* ================= interacciones ================= */
+function nearest() {
+ if (act) return null;
+ const L = [];
+ const d = (x, z) => Math.hypot(me.x - x, me.z - z);
+ if (!me.swim && d(BENCH.x, BENCH.z) < 2.4) L.push({ d: d(BENCH.x, BENCH.z), txt: mis.eq ? 'Repasar la Lista del control de equipo' : 'Revisar tu equipo (Lista del control de equipo)', fn: startEq });
+ if (!me.swim && d(npc.buddy.g.position.x, npc.buddy.g.position.z) < 2.2) L.push({ d: d(npc.buddy.g.position.x, npc.buddy.g.position.z), txt: 'Buddy Check con Compa (práctica)', fn: () => startBC('npc') });
+ if (!me.swim && d(npc.diego.g.position.x, npc.diego.g.position.z) < 2.4) L.push({ d: d(npc.diego.g.position.x, npc.diego.g.position.z), txt: 'Ayudar a Diego a respirar', fn: startBrNPC });
+ if (me.swim && d(DRILL.x, DRILL.z) < 2) L.push({ d: 0, txt: 'Simulacro: máscara inundada', fn: startDrill });
+ for (const id in remotes) { const p = remotes[id], dd = d(p.cx, p.cz); if (dd < 2.3 && !p.d.sw && !me.swim) { if (p.d.h) L.push({ d: dd, txt: 'Ayudar a ' + p.d.n + ' a respirar', fn: () => startHelper(id) }); else L.push({ d: dd, txt: 'Buddy Check a ' + p.d.n, fn: () => startBC(id) }); } }
+ L.sort((a, b) => a.d - b.d); return L[0] || null;
+}
+let curAct = null;
+function doAction() { if (!playing || act) return; if (curAct) curAct.fn(); else toast('Acércate a una estación, a un compañero o a Diego para interactuar.'); }
+
+/* ================= panel de actividad ================= */
+let act = null, actKey = null, actKeyUp = null, actTick = null;
+function openAct(title, kind) { act = kind; $('actT').textContent = title; $('act').classList.remove('hidden'); $('hPrompt').classList.add('hidden'); return $('actB'); }
+function closeAct() { if (act && act.cleanup) act.cleanup(); if (player) player.g.visible = true; act = null; actKey = actKeyUp = actTick = null; pickTarget = null; onPick = null; focus = null; $('act').classList.add('hidden'); }
+$('actX').onclick = () => { if (actCleanup) actCleanup(); closeAct(); };
+let actCleanup = null;
+const meter = v => `<div class="meter"><b style="width:${Math.round(v)}%"></b></div>`;
+
+/* ---------- 1. Lista del control de equipo ---------- */
+const EQ = [
+ { t: 'Levanta el equipo SCUBA sujetándolo por el BCD.', need: ['bcd'], ok: 'Bien: levantarlo por el BCD comprueba que todo está bien sujeto al tanque.' },
+ { t: 'Intenta respirar por ambos reguladores con el tanque cerrado.', need: ['primary', 'octo'], all: 1, ok: 'Con el tanque cerrado no debe salir aire: si pudieras inspirar, habría una fuga.' },
+ { t: 'Abre el tanque y comprueba el manómetro para verificar que está cargado.', need: ['valve'], ok: 'Tanque abierto. El manómetro marca 200 bar: cargado.' },
+ { t: 'Intenta respirar por las dos Segundas Etapas.', need: ['primary', 'octo'], all: 1, ok: 'Las dos segundas etapas dan aire sin dificultad.' },
+ { t: 'Infla el BCD con el Power hasta que se abran las válvulas de sobrepresión.', need: ['inflator'], ok: '¡Psss! Se abrieron las válvulas de sobrepresión: el BCD funciona.' }];
+const BC = [
+ { t: 'SCUBA correctamente colocado con todas las hebillas y correas cerradas.', need: ['strap'], ok: 'Hebillas y correas cerradas.' },
+ { t: 'Chequea el sistema de lastre utilizado y del sist. de liberación rápida.', need: ['buckle'], ok: 'Sabes dónde está y cómo se suelta la hebilla.' },
+ { t: 'Lastre correctamente colocado.', need: ['weights'], ok: 'Plomos bien repartidos.' },
+ { t: 'FAA fijada de forma visible y fácilmente accesible (no en el bolsillo).', need: ['octo'], ok: 'FAA visible en el triángulo del pecho.' },
+ { t: 'Manómetro fijado al BCD (no en el bolsillo).', need: ['gauge'], ok: 'Manómetro sujeto y a la vista.' },
+ { t: 'Segunda Etapa Primaria lista.', need: ['primary'], ok: 'Segunda etapa primaria lista.' },
+ { t: 'Válvula del tanque abierta.', need: ['valve'], ok: 'Válvula abierta del todo.' },
+ { t: 'Comprueba la presión del tanque.', need: ['gauge'], ok: '200 bar: presión correcta.' }];
+function checklist(title, list, av, focusSet, onStep, onDone) {
+ let idx = 0, got = new Set(), errs = 0, idle = 0;
+ const b = openAct(title, { cleanup: () => { player.g.visible = true; } });
+ if (av !== benchAv) player.g.visible = false;
+ focus = focusSet; pickTarget = av;
+ const blink = p => anim(1.6, k => glow(av, p, Math.abs(Math.sin(k * Math.PI * 3)) * .9), () => glow(av, p, 0));
+ function draw() {
+  const cur = list[idx];
+  b.innerHTML = `${cur ? `<div class="card"><p class="task">${esc(cur.t)}</p>${cur.all ? `<p class="stat">Toca las dos piezas (${got.size}/2).</p>` : ''}</div>` : ''}
+  <p class="p-t">Toca en el 3D la pieza que corresponde.</p>
+  <ol class="steps">${list.map((s, i) => `<li class="${i < idx ? 'done' : i == idx ? 'cur' : ''}"><i>${i < idx ? '✓' : i + 1}</i><span>${esc(s.t)}</span></li>`).join('')}</ol>
+  <div class="row"><button class="btn" id="hint">Pista</button><span class="stat">Errores: ${errs}</span></div>`;
+  $('hint').onclick = () => { const c = list[idx]; if (c) { c.need.forEach(p => !got.has(p) && blink(p)); toast('Pista: busca ' + c.need.filter(p => !got.has(p)).map(p => NAMES[p]).join(' y ')); } };
+ }
+ onPick = part => {
+  idle = 0; const cur = list[idx]; if (!cur) return;
+  if (cur.need.includes(part) && !got.has(part)) {
+   got.add(part); glow(av, part, .5); setTimeout(() => glow(av, part, 0), 400); onStep && onStep(idx, part);
+   if (!cur.all || got.size == cur.need.length) { toast(cur.ok); idx++; got = new Set(); if (idx >= list.length) { setTimeout(() => onDone(errs), 700); } }
+   draw();
+  } else if (got.has(part)) toast('Ya revisaste ' + NAMES[part] + '. Falta la otra pieza.');
+  else { errs++; toast('Eso es ' + NAMES[part] + '. Busca ' + cur.need.filter(p => !got.has(p)).map(p => NAMES[p]).join(' y ') + '.', true); draw(); }
+ };
+ actTick = dt => { idle += dt; if (idle > 9) { idle = 0; const c = list[idx]; if (c) c.need.forEach(p => !got.has(p) && blink(p)); } };
+ draw();
+}
+function startEq() {
+ const P = benchRig.P; P.setP(0); P.knob.rotation.y = 0; P.back.scale.z = 1; P.cb.scale.set(1, 1, 1);
+ checklist('Estación 1 · Lista del control de equipo', EQ, benchAv,
+  { pos: new THREE.Vector3(BENCH.x + .9, 1.75, BENCH.z + 1.6), tgt: new THREE.Vector3(BENCH.x, 1.1, BENCH.z) },
+  (i, part) => {
+   if (i == 0) anim(1.2, k => { benchRig.g.position.y = 1.21 + Math.sin(k * Math.PI) * .18; });
+   if (i == 1) toast('Inspiras… y no sale aire. ✓');
+   if (i == 2) anim(1.4, k => { P.knob.rotation.y = ease(k) * Math.PI * 3; P.setP(ease(k) * 200); });
+   if (i == 3) { const w = new THREE.Vector3(); (part == 'primary' ? P.primary : P.octo).getWorldPosition(w); emit(w, 10, .06); }
+   if (i == 4) anim(1.5, k => { P.back.scale.z = 1 + ease(k) * .9; P.cb.scale.set(1 + ease(k) * .12, 1 + ease(k) * .12, 1); }, () => { const w = new THREE.Vector3(); P.back.getWorldPosition(w); w.y += .3; emit(w, 24, .3); });
+  },
+  errs => { if (!mis.eq) { mis.eq = true; me.score += 20; } drawMis(); doneCard('Equipo revisado', `Lista del control de equipo completa · ${errs} ${errs == 1 ? 'error' : 'errores'}.`, 'Ahora busca a un compañero (o a Compa, junto al letrero 2) para hacer el Buddy Check.'); });
+}
+
+/* ---------- 2. Buddy Check ---------- */
+function startBC(id) {
+ if (!mis.eq) { toast('Primero revisa tu propio equipo en el banco (estación 1).', true); return; }
+ const av = id === 'npc' ? npc.buddy : remotes[id] && remotes[id].av; if (!av) return;
+ const nm = nameOf(id);
+ if (id !== 'npc') send(id, 'bcs', {});
+ const fz = () => { const p = av.g.position, r = av.g.rotation.y; return { pos: new THREE.Vector3(p.x + Math.sin(r) * 1.9, 1.5, p.z + Math.cos(r) * 1.9), tgt: new THREE.Vector3(p.x, 1.15, p.z), live: av }; };
+ checklist('Estación 2 · Buddy Check a ' + nm, BC, av, fz(), (i, part) => {
+  if (i == 7) toast('Manómetro de ' + nm + ': 200 bar ✓');
+  if (i == 6) anim(.8, k => av.P.knob.rotation.y = Math.sin(k * Math.PI) * .4);
+ }, errs => {
+  iChecked.add(id); me.score += 10;
+  if (id === 'npc') {
+   doneCard('Revisaste a Compa', 'Ahora Compa revisa tu equipo…', '');
+   const steps = ['Compa revisa tus hebillas y correas…', 'Compa comprueba tu lastre y la hebilla de liberación rápida…', 'Compa mira tu FAA y tu manómetro…', 'Compa confirma que tu válvula está abierta y tu presión: 200 bar.'];
+   steps.forEach((s, k) => setTimeout(() => toast(s), 1200 + k * 1500));
+   setTimeout(() => { checkedBy.add('npc'); updBuddy(); }, 1200 + steps.length * 1500);
+  } else {
+   send(id, 'bcd', { e: errs });
+   doneCard('Revisaste a ' + nm, `Buddy Check completo · ${errs} ${errs == 1 ? 'error' : 'errores'}.`, checkedBy.has(id) ? '' : 'Ahora ' + nm + ' debe revisarte a ti. Quédate cerca.');
+   updBuddy();
+  }
+ });
+}
+
+/* ---------- 3. Respiración ---------- */
+function breathing(el, opts) {
+ // opts: {target, onCycle(good,stress), onWin, extraTop}
+ let holding = false, pressT = 0, relT = 0, inh = 0, waitEx = false, good = 0, stress = opts.stress ?? 85, breath = 0, done = false;
+ el.innerHTML = `${opts.top || ''}<p class="stat">Nivel de estrés${opts.who ? ' de ' + esc(opts.who) : ''}</p><div id="bMt">${meter(stress)}</div><p class="stat" id="bCy">Ciclos correctos: 0 / 5</p>
+ <div class="ring" id="bRing"><div><span id="bCnt">3 + 5</span><small id="bPh">Listo</small></div></div>
+ <button class="big" id="bHold">Mantén pulsado: INSPIRAR · Suelta: EXHALAR</button>
+ <p class="fb" id="bFb">Inspira 3 s llenando el <b>abdomen</b> (no el pecho) y exhala 5 s: <b>alarga la exhalación</b>. En PC también funciona la barra espaciadora.</p>${opts.bottom || ''}`;
+ const fb = (m, ok) => { const e = $('bFb'); if (e) { e.innerHTML = m; e.className = ok ? 'fb ok' : 'fb'; } };
+ const btn = $('bHold');
+ const press = () => { if (done || holding) return; holding = true; btn.classList.add('hold'); if (waitEx) { waitEx = false; const ex = (performance.now() - relT) / 1000; if (ex < 4.2) { stress = Math.min(100, stress + 5); fb('Exhalaste solo ' + ex.toFixed(1) + ' s. <b>Alarga la exhalación</b> hasta 5 s.'); } } pressT = performance.now(); };
+ const release = () => { if (!holding) return; holding = false; btn.classList.remove('hold'); relT = performance.now(); inh = (relT - pressT) / 1000; if (inh < 2.3) { stress = Math.min(100, stress + 4); fb('Inspiraste ' + inh.toFixed(1) + ' s: muy rápido. Cuenta despacio <b>1, 2, 3</b>.'); waitEx = false; } else if (inh > 4.3) { fb('Inspiraste ' + inh.toFixed(1) + ' s: con 3 s basta. Ahora exhala lento.'); waitEx = false; } else { waitEx = true; fb('Buena inspiración (' + inh.toFixed(1) + ' s). Ahora exhala despacio… 1, 2, 3, 4, 5.', 1); } };
+ btn.addEventListener('pointerdown', e => { e.preventDefault(); try { btn.setPointerCapture(e.pointerId) } catch (_) { } press(); });
+ ['pointerup', 'pointercancel'].forEach(n => btn.addEventListener(n, release));
+ actKey = e => { if (e.code == 'Space') { e.preventDefault(); if (!e.repeat) press(); return true; } return false; };
+ actKeyUp = e => { if (e.code == 'Space') { e.preventDefault(); release(); return true; } return false; };
+ actTick = dt => {
+  breath = holding ? Math.min(1, breath + dt / 3) : Math.max(0, breath - dt / 5);
+  const ring = $('bRing'); if (ring) ring.style.transform = `scale(${.82 + .28 * breath})`;
+  const c = $('bCnt'), ph = $('bPh');
+  if (c) { if (holding) { c.textContent = Math.min(3, Math.floor((performance.now() - pressT) / 1000) + 1); ph.textContent = 'Inspira'; } else if (waitEx) { const ex = (performance.now() - relT) / 1000; c.textContent = Math.min(5, Math.floor(ex) + 1); ph.textContent = 'Exhala'; if (ex >= 4.6) { waitEx = false; good++; stress = Math.max(5, stress - 16); fb('¡Ciclo correcto! Sigue así.', 1); opts.onCycle && opts.onCycle(good, stress); if (good >= 5 && !done) { done = true; opts.onWin && opts.onWin(); } } } else { c.textContent = '·'; ph.textContent = 'Mantén para inspirar'; } }
+  const m = $('bMt'); if (m) m.innerHTML = meter(stress); const cy = $('bCy'); if (cy) cy.textContent = 'Ciclos correctos: ' + Math.min(good, 5) + ' / 5';
+  opts.onBreath && opts.onBreath(breath, stress, good);
+ };
+}
+function startBrNPC() {
+ const d = npc.diego; const b = openAct('Estación 3 · Respira con Diego', {});
+ focus = { pos: new THREE.Vector3(d.g.position.x - 2.7, 1.55, d.g.position.z + .5), tgt: new THREE.Vector3(d.g.position.x, 1.35, d.g.position.z) }; player.g.visible = false;
+ d.mode = 'player';
+ breathing(b, { who: 'Diego', stress: d.stress, top: '<p class="p-t">Diego respira <b>alto</b> (clavicular), rápido y superficial. Ponte frente a él y <b>respira con él</b>: él imita tu respiración diafragmática.</p>', onBreath: (br, st) => { d.br = br; d.stress = st; }, onWin: () => { d.mode = 'calm'; d.setLabel('Diego', 'Tranquilo ✓'); if (!mis.br) { mis.br = 'Diego'; me.score += 20; } drawMis(); setTimeout(() => doneCard('Diego está tranquilo', 'Respiración baja, lenta y con la exhalación más larga.', 'Siguiente: si ya hiciste el Buddy Check, entra a la piscina y busca el aro amarillo (4).'), 1200); } });
+ actCleanup = () => { if (d.mode === 'player') d.mode = 'stress'; };
+}
+let helpers = new Set();
+function startHelped() {
+ if (act) return; me.help = true; helpers = new Set(); sendState(true);
+ const b = openAct('Estación 3 · Te están ayudando a respirar', {});
+ breathing(b, { stress: 85, top: '<p class="p-t">Pediste ayuda. Un compañero se acercará a guiarte; sus indicaciones aparecen en grande en la pantalla. Sigue el ritmo.</p>', onBreath: (br, st, good) => { me.br = br; me.sx = st; me.cy = good; }, onWin: () => { me.help = false; me.br = 0; for (const h of helpers) send(h, 'brd', {}); const who = [...helpers].map(nameOf).join(', '); if (!mis.br) { mis.br = who ? 'con ' + who : 'tú solo'; me.score += 20; } drawMis(); sendState(true); setTimeout(() => doneCard('Respiración bajo control', who ? 'Te guió ' + who + '.' : 'Lo lograste.', 'Inspiración 3 s y exhalación 5 s.'), 900); } });
+ actCleanup = () => { me.help = false; me.br = 0; sendState(true); };
+}
+function startHelper(id) {
+ const p = remotes[id]; if (!p) return; send(id, 'hlp', {});
+ const b = openAct('Estación 3 · Guía a ' + p.d.n, {}); player.g.visible = false;
+ focus = { pos: new THREE.Vector3(p.cx + Math.sin(p.d.r || 0) * 2, 1.7, p.cz + Math.cos(p.d.r || 0) * 2), tgt: new THREE.Vector3(p.cx, 1.3, p.cz) };
+ const CUES = ['Inspira por la boca… 1, 2, 3', 'Llena el abdomen, no el pecho', 'Exhala lento… 1, 2, 3, 4, 5', '¡Muy bien, sigue así!', 'Más despacio, estoy contigo', 'Mírame y respira conmigo'];
+ b.innerHTML = `<p class="p-t"><b>${esc(p.d.n)}</b> está estresado/a. Mira su respiración y envíale indicaciones con calma.</p>
+ <p class="stat">Su nivel de estrés</p><div id="hMt">${meter(85)}</div><p class="stat" id="hCy">Ciclos correctos: 0 / 5</p>
+ <div class="ring" id="hRing"><div><span id="hPh">·</span><small>su respiración</small></div></div>
+ <div class="cues">${CUES.map((c, i) => `<button data-i="${i}">${c}</button>`).join('')}</div>
+ <p class="fb">Recuerda: voz tranquila, contacto visual, frases cortas. Inspiración 3 s y exhalación 5 s.</p>`;
+ b.querySelectorAll('.cues button').forEach(x => x.onclick = () => { send(id, 'cue', { m: CUES[+x.dataset.i] }); x.style.background = '#e3f1e7'; setTimeout(() => x.style.background = '', 400); });
+ let last = -1;
+ actTick = () => { const q = remotes[id]; if (!q) return; const br = q.d.br || 0; const r = $('hRing'); if (r) r.style.transform = `scale(${.82 + .28 * br})`; const ph = $('hPh'); if (ph) ph.textContent = br > last + .002 ? 'Inspira' : br < last - .002 ? 'Exhala' : '·'; last = br; const m = $('hMt'); if (m) m.innerHTML = meter(q.d.sx ?? 85); const cy = $('hCy'); if (cy) cy.textContent = 'Ciclos correctos: ' + Math.min(q.d.cy || 0, 5) + ' / 5'; };
+}
+
+/* ---------- 4. Simulacro: Parar · Respirar · Pensar · Actuar ---------- */
+const COP = [
+ { k: 'PARAR', q: 'A 2,5 m se te inunda la máscara. Sientes el agua en la nariz y el corazón se acelera. ¿Qué haces primero?', o: [['Me detengo, me estabilizo y busco una referencia: mi compañero o el fondo.', 1, 'Correcto: parar corta la reacción instintiva.'], ['Subo rápido a la superficie para quitarme la máscara.', 0, 'Esa es la respuesta de huida. Primero, PARAR.'], ['Aleteo más fuerte para salir de la situación.', 0, 'Más esfuerzo = respiración más rápida y más estrés.']] },
+ { k: 'RESPIRAR', q: 'Ya estás quieto. El regulador sigue en tu boca. ¿Cómo respiras?', o: [['Lento por el regulador, llenando el abdomen y alargando la exhalación.', 1, 'Correcto: la respiración diafragmática te devuelve el control.'], ['Contengo la respiración hasta que pase.', 0, 'Nunca contengas la respiración bajo el agua.'], ['Me quito el regulador para respirar mejor.', 0, 'Sin regulador no hay aire.']] },
+ { k: 'PENSAR', q: 'Ya respiras con calma. ¿Qué piensas?', o: [['Es agua en la máscara. Sé vaciarla y mi aire está bien.', 1, 'Correcto: percibes que puedes resolverlo. Eso es estrés positivo.'], ['Es grave, no tengo solución.', 0, 'Percibir incapacidad lleva al estrés negativo.'], ['Mejor ignoro el problema y sigo buceando.', 0, 'Pensar es evaluar qué pasa y qué opciones tienes.']] },
+ { k: 'ACTUAR', q: 'Es momento de actuar. ¿Qué haces?', o: [['Sujeto la parte de arriba del marco, miro un poco hacia arriba y exhalo por la nariz hasta vaciarla.', 1, '¡Máscara vaciada! Actuaste con calma.'], ['Me quito la máscara y sigo sin ella.', 0, 'Sin máscara no ves bien y el estrés aumenta.'], ['Hago señal de pánico y suelto el regulador.', 0, 'Soltar el regulador te deja sin aire.']] }];
+function startDrill() {
+ let i = 0, errs = 0, stress = 40;
+ const b = openAct('Estación 4 · Simulacro en la piscina', {});
+ me.drill = true; me.x = DRILL.x; me.z = DRILL.z;
+ focus = { pos: new THREE.Vector3(me.x + Math.sin(me.r) * 1.5, -0.95, me.z + Math.cos(me.r) * 1.5), tgt: new THREE.Vector3(me.x, -1.0, me.z) };
+ anim(2.2, k => me.mk = ease(k) * .75);
+ function draw(msg) {
+  const c = COP[i];
+  b.innerHTML = `<div class="cop">${COP.map((s, j) => `<span class="${j < i ? 'ok' : j == i ? 'on' : ''}">${s.k}</span>`).join('')}</div><p class="stat">Nivel de estrés</p>${meter(stress)}${msg || ''}
+  <div class="card"><p class="task">${esc(c.q)}</p></div>${c.o.map((o, j) => [o, j]).sort(() => Math.random() - .5).map(([o, j]) => `<button class="opt" data-j="${j}">${esc(o[0])}</button>`).join('')}`;
+  b.querySelectorAll('.opt').forEach(x => x.onclick = () => choose(+x.dataset.j));
+ }
+ function choose(j) {
+  const o = COP[i].o[j];
+  if (o[1]) { stress = Math.max(5, stress - 12); i++; if (i >= COP.length) { anim(2, k => { me.mk = .75 * (1 - ease(k)); if (Math.random() < .5) { const n = player.P.nose.clone(); player.body.localToWorld(n); emit(n, 3, .05); } }); if (!mis.dr) { mis.dr = true; me.score += 20; } drawMis(); return doneCard('Problema resuelto con calma', o[2] + (errs ? ` · ${errs} ${errs == 1 ? 'decisión' : 'decisiones'} para repasar.` : ' · ¡Sin errores!'), 'Parar, Respirar, Pensar y Actuar convierte una reacción instintiva en una respuesta pensada.'); } draw(`<p class="fb ok">${esc(o[2])}</p>`); }
+  else { errs++; stress = Math.min(100, stress + 15); draw(`<p class="fb">${esc(o[2])}</p>`); }
+ }
+ actCleanup = () => { me.mk = 0; me.drill = false; };
+ draw();
+}
+
+function doneCard(h, t, next) {
+ if (player) player.g.visible = true; me.drill = false;
+ const b = openAct('Reto completado', {}); focus = null; pickTarget = null; onPick = null; actTick = null; actKey = actKeyUp = null;
+ const all = mis.eq && mis.bc && mis.br && mis.dr;
+ b.innerHTML = `<h2 class="p-h">${esc(h)}</h2><div class="card"><p class="task">${esc(t)}</p></div>${next ? `<p class="p-t">${esc(next)}</p>` : ''}
+ ${all ? '<div class="card" style="background:#e3f1e7;border-color:#1F7A3A"><p class="task">¡Completaste los 4 retos! Inmersión segura y sin estrés.</p><p class="stat">Puntaje: ' + me.score + '</p></div>' : ''}
+ <div class="row"><button class="btn pri" id="okC">Continuar</button></div>`;
+ $('okC').onclick = () => { actCleanup = null; closeAct(); };
+ actCleanup = null;
+}
+
+/* ================= HUD ================= */
+function drawMis() {
+ const L = [['1 · Control de equipo', mis.eq], ['2 · Buddy Check' + (mis.bc ? ' con ' + mis.bc : ''), !!mis.bc], ['3 · Respiración' + (mis.br ? ' (' + mis.br + ')' : ''), !!mis.br], ['4 · Simulacro: máscara inundada', mis.dr]];
+ $('hMis').innerHTML = `<h3>Retos · ${me.score} pts</h3>` + L.map(([t, ok], i) => `<div class="mi ${ok ? 'ok' : ''}"><i>${ok ? '✓' : i + 1}</i><span>${esc(t)}</span></div>`).join('');
+}
+function drawTeam() {
+ const list = Object.values(remotes);
+ $('hTeam').innerHTML = `<div>Sala <b>${esc(me.room)}</b></div><div class="t">⭐ ${esc(me.name)} (tú)</div>` + list.map(p => `<div class="t">🤿 ${esc(p.d.n)}${p.d.h ? ' · <b>pide ayuda</b>' : ''}</div>`).join('') + `<div class="net">${online ? 'En línea · ' + (list.length + 1) + ' en la sala' : netMsg}</div>`;
+}
+
+/* ================= red (Firebase Realtime Database, igual que Rescate PAP 3D) ================= */
+const APP = 'buzo-en-calma', DB = 'https://juegos-ups-default-rtdb.firebaseio.com';
+const roomPath = () => `${DB}/multi/${APP}/${encodeURIComponent(me.room)}`;
+let online = false, netMsg = 'Conectando…', room = {}, es = null, pollT = null, joinT = Date.now();
+const remotes = {}; const seenEv = new Set();
+function stateObj() { return { n: me.name, g: me.group, c: me.c, x: +me.x.toFixed(2), z: +me.z.toFixed(2), r: +me.r.toFixed(2), sw: me.swim ? 1 : 0, mv: me.moving ? 1 : 0, br: +me.br.toFixed(2), sx: Math.round(me.sx), cy: me.cy, h: me.help ? 1 : 0, mk: +me.mk.toFixed(2), dl: me.drill ? 1 : 0, b: buddyOk ? 1 : 0, s: me.score, t: Date.now() }; }
+let lastSend = 0, lastKey = '';
+function sendState(force) {
+ if (!online) return; const now = Date.now(); const st = stateObj(); const k = JSON.stringify({ ...st, t: 0 });
+ if (!force && (now - lastSend < 140 || (k === lastKey && now - lastSend < 3000))) return;
+ lastSend = now; lastKey = k; fetch(`${roomPath()}/players/${me.id}.json`, { method: 'PUT', body: JSON.stringify(st) }).catch(() => { });
+}
+async function send(to, k, d) {
+ if (!online) return;
+ try { const r = await fetch(`${roomPath()}/ev.json`, { method: 'POST', body: JSON.stringify({ to, from: me.id, fn: me.name, k, d, t: Date.now() }) }); const j = await r.json(); setTimeout(() => fetch(`${roomPath()}/ev/${j.name}.json`, { method: 'DELETE' }).catch(() => { }), 45000); } catch (e) { }
+}
+function setPath(o, parts, val) { if (!parts.length) return val; let x = o; for (let i = 0; i < parts.length - 1; i++) { if (typeof x[parts[i]] !== 'object' || x[parts[i]] === null) x[parts[i]] = {}; x = x[parts[i]]; } if (val === null) delete x[parts[parts.length - 1]]; else x[parts[parts.length - 1]] = val; return o; }
+async function connect() {
+ try {
+  const w = await fetch(`${roomPath()}/players/${me.id}.json`, { method: 'PUT', body: JSON.stringify(stateObj()) });
+  if (!w.ok) throw new Error('perm');
+  const r = await fetch(`${roomPath()}.json`); room = (await r.json()) || {}; online = true; joinT = Date.now() - 2000; applyRoom();
+ } catch (e) { online = false; netMsg = 'Sin conexión: modo práctica con Compa y Diego'; drawTeam(); return; }
+ let streamOk = false;
+ if (window.EventSource) {
+  try {
+   es = new EventSource(`${roomPath()}.json`);
+   const on = (ev, patch) => { const d = JSON.parse(ev.data); if (!d) return; streamOk = true; const parts = d.path.split('/').filter(Boolean); if (patch) { for (const k in d.data) setPath(room, parts.concat(k.split('/').filter(Boolean)), d.data[k]); } else room = setPath(room || {}, parts, d.data) || {}; applyRoom(); };
+   es.addEventListener('put', ev => on(ev, false)); es.addEventListener('patch', ev => on(ev, true));
+   es.onerror = () => { if (!streamOk) { es.close(); startPoll(); } };
+  } catch (e) { startPoll(); }
+ } else startPoll();
+ setTimeout(() => { if (!streamOk) startPoll(); }, 6000);
+ addEventListener('beforeunload', () => { try { fetch(`${roomPath()}/players/${me.id}.json`, { method: 'DELETE', keepalive: true }); } catch (e) { } });
+ drawTeam();
+}
+function startPoll() { if (pollT) return; pollT = setInterval(async () => { try { const r = await fetch(`${roomPath()}.json`); if (r.ok) { room = (await r.json()) || {}; applyRoom(); } } catch (e) { } }, 700); }
+function applyRoom() {
+ const ps = (room && room.players) || {}; const now = Date.now(); let changed = false;
+ for (const id in ps) {
+  if (id === me.id) continue; const d = ps[id]; if (!d || typeof d !== 'object' || now - (d.t || 0) > 15000) continue;
+  if (!remotes[id]) { const av = makeAvatar(+d.c || 0, String(d.n || 'Buzo').slice(0, 28)); S.add(av.g); remotes[id] = { av, d, cx: +d.x || 0, cz: +d.z || 0, cy: 0 }; changed = true; }
+  remotes[id].d = d;
+ }
+ for (const id in remotes) { const d = ps[id]; if (!d || now - (d.t || 0) > 15000) { S.remove(remotes[id].av.g); delete remotes[id]; changed = true; } }
+ const ev = (room && room.ev) || {};
+ for (const k in ev) { const e = ev[k]; if (!e || e.to !== me.id || seenEv.has(k) || (e.t || 0) < joinT) continue; seenEv.add(k); onEvent(e); }
+ drawTeam();
+}
+function onEvent(e) {
+ const fn = String(e.fn || 'Un compañero').slice(0, 28);
+ if (e.k === 'bcs') toast(fn + ' está revisando tu equipo (Buddy Check). Quédate quieto/a.');
+ if (e.k === 'bcd') { checkedBy.add(e.from); toast(fn + ' terminó de revisar tu equipo ✓' + (iChecked.has(e.from) ? '' : '. Ahora revísalo tú: acércate y pulsa E.')); updBuddy(); }
+ if (e.k === 'hlp') { helpers.add(e.from); toast(fn + ' viene a ayudarte a respirar.'); }
+ if (e.k === 'cue') { cue(String((e.d && e.d.m) || '').slice(0, 60)); }
+ if (e.k === 'brd') { if (!mis.br) { mis.br = 'ayudaste a ' + fn; me.score += 20; } drawMis(); toast('¡' + fn + ' controló su respiración gracias a tu guía!'); if (act) closeAct(); }
+}
+
+/* ================= minimapa ================= */
+const mapC = $('map'), mx = mapC.getContext('2d');
+function drawMap() {
+ const W = 200, H = 140, X0 = -25, X1 = 29, Z0 = -17, Z1 = 17, sx = W / (X1 - X0), sz = H / (Z1 - Z0);
+ const P = (x, z) => [(x - X0) * sx, (z - Z0) * sz];
+ mx.clearRect(0, 0, W, H);
+ mx.fillStyle = '#2f8fbf'; mx.fillRect(...P(10, Z0), (X1 - 10) * sx, H);
+ mx.fillStyle = '#e9e2d6'; mx.fillRect(...P(DECK.x0, DECK.z0), (DECK.x1 - DECK.x0) * sx, (DECK.z1 - DECK.z0) * sz);
+ mx.fillStyle = '#5ec3e6'; mx.fillRect(...P(POOL.x0, POOL.z0), (POOL.x1 - POOL.x0) * sx, (POOL.z1 - POOL.z0) * sz);
+ mx.fillStyle = '#9a6a3e'; mx.fillRect(...P(10, -1.4), 6.3 * sx, 2.8 * sz);
+ mx.fillStyle = '#FBF7F4'; mx.fillRect(...P(16, -3.2), 11.5 * sx, 6.4 * sz);
+ const st = [[BENCH.x, BENCH.z, '1', mis.eq], [npc.buddy.g.position.x, npc.buddy.g.position.z, '2', !!mis.bc], [npc.diego.g.position.x, npc.diego.g.position.z, '3', !!mis.br], [DRILL.x, DRILL.z, '4', mis.dr]];
+ mx.font = '800 11px Inter, Arial'; mx.textAlign = 'center'; mx.textBaseline = 'middle';
+ for (const [x, z, l, ok] of st) { const [a, b] = P(x, z); mx.fillStyle = ok ? '#1F7A3A' : '#8B1A1A'; mx.beginPath(); mx.arc(a, b, 8, 0, 7); mx.fill(); mx.fillStyle = '#fff'; mx.fillText(ok ? '✓' : l, a, b + .5); }
+ for (const id in remotes) { const p = remotes[id]; const [a, b] = P(p.cx, p.cz); mx.fillStyle = COLORS[(+p.d.c || 0) % COLORS.length][1]; mx.beginPath(); mx.arc(a, b, 4, 0, 7); mx.fill(); }
+ const [a, b] = P(me.x, me.z); mx.save(); mx.translate(a, b); mx.rotate(-me.r + Math.PI); mx.fillStyle = '#F5BE0A'; mx.strokeStyle = '#1E1A1A'; mx.lineWidth = 1.5; mx.beginPath(); mx.moveTo(0, -7); mx.lineTo(5, 5); mx.lineTo(-5, 5); mx.closePath(); mx.fill(); mx.stroke(); mx.restore();
+}
+let mapT = 0;
+
+/* ================= bucle ================= */
+let last = performance.now(), bubT = 0;
+const v3 = new THREE.Vector3();
+function loop(now) {
+ requestAnimationFrame(loop);
+ const dt = Math.min(.1, (now - last) / 1000); last = now; const t = now / 1000;
+ if (!playing) { R && R.render(S, C); return; }
+ me.moving = movePlayer(dt);
+ poseAvatar(player, me.x, me.y, me.z, me.r, me.swim && !me.drill, me.moving, t, me.br, me.help, me.mk);
+ player.label.visible = false;
+ // remotos
+ for (const id in remotes) { const p = remotes[id], d = p.d; p.cx += ((+d.x || 0) - p.cx) * Math.min(1, dt * 8); p.cz += ((+d.z || 0) - p.cz) * Math.min(1, dt * 8); const ty = d.dl ? -2.55 : d.sw ? -1.45 : 0; p.cy += (ty - p.cy) * Math.min(1, dt * 4); poseAvatar(p.av, p.cx, p.cy, p.cz, +d.r || 0, !!d.sw && !d.dl, !!d.mv, t + id.length, +d.br || 0, !!d.h, +d.mk || 0); p.av.setLabel(String(d.n || 'Buzo').slice(0, 28), d.h ? '!Pide ayuda' : d.b ? 'Buddy ✓' : ''); }
+ // NPC
+ const dg = npc.diego; if (dg) { if (dg.mode === 'player' || dg.mode === 'calm') { const k = (t % 8); const br = dg.mode === 'calm' ? (k < 3 ? k / 3 : 1 - (k - 3) / 5) : dg.br || 0; poseAvatar(dg, dg.g.position.x, 0, dg.g.position.z, dg.g.rotation.y, false, false, t, br, false, 0); } else poseAvatar(dg, dg.g.position.x, 0, dg.g.position.z, dg.g.rotation.y, false, false, t, 0, true, 0); }
+ poseAvatar(npc.buddy, npc.buddy.g.position.x, 0, npc.buddy.g.position.z, npc.buddy.g.rotation.y, false, false, t, 0, false, 0);
+ npc.buddy.setLabel('Compa (práctica)', checkedBy.has('npc') && iChecked.has('npc') ? 'Buddy ✓' : 'Buddy Check');
+ // burbujas bajo el agua
+ bubT -= dt; if (bubT <= 0) { bubT = .9; if (me.swim) { const m = player.P.mouth.clone(); player.body.localToWorld(m); emit(m, 4); } for (const id in remotes) if (remotes[id].d.sw) { const m = remotes[id].av.P.mouth.clone(); remotes[id].av.body.localToWorld(m); emit(m, 3); } }
+ if (drillRing) drillRing.rotation.z += dt * .8;
+ // interacción
+ const n = nearest(); curAct = n; const pr = $('hPrompt');
+ if (n) { pr.innerHTML = `<kbd>E</kbd>${esc(n.txt)}`; pr.classList.remove('hidden'); } else pr.classList.add('hidden');
+ $('bHelp').classList.toggle('hidden', !(zone(me.x, me.z) === 'boat' && !act && !me.help));
+ if (actTick) actTick(dt);
+ // cámara
+ let tp, tt;
+ if (focus) { if (focus.live) { const p = focus.live.g.position, r = focus.live.g.rotation.y; focus.pos.set(p.x + Math.sin(r) * 1.9, 1.5, p.z + Math.cos(r) * 1.9); focus.tgt.set(p.x, 1.15, p.z); } tp = focus.pos; tt = focus.tgt; }
+ else { const ty = me.swim ? me.y + .5 : 1.4, pitch = me.swim ? .16 : camPitch, dist = me.swim ? 3.6 : camDist; tt = v3.set(me.x, ty, me.z); tp = new THREE.Vector3(me.x + Math.sin(camYaw) * Math.cos(pitch) * dist, ty + Math.sin(pitch) * dist, me.z + Math.cos(camYaw) * Math.cos(pitch) * dist); }
+ camPos.lerp(tp, Math.min(1, dt * 5)); camTgt.lerp(tt, Math.min(1, dt * 6)); C.position.copy(camPos); C.lookAt(camTgt);
+ const under = C.position.y < POOL.w && zone(C.position.x, C.position.z) === 'pool';
+ if (under) { S.background = DEEP; if (!S.fog) S.fog = new THREE.Fog('#0f6f95', 1, 14); } else { S.background = SKY; S.fog = null; }
+ stepAnims(dt); stepBubbles(dt);
+ sendState(false);
+ mapT -= dt; if (mapT <= 0) { mapT = .15; drawMap(); }
+ R.render(S, C);
+}
+if (R) { resize(); requestAnimationFrame(loop); }
 }
 </script>
 </body>
